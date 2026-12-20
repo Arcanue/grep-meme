@@ -2,7 +2,7 @@
   "mcpServers": {
     "grep-meme": {
       "command": "npx",
-      "args": ["-y", "grep-meme@0.1.0", "mcp"],
+      "args": ["-y", "grep-meme@0.1.1", "mcp"],
       "env": {
         "GREP_MEME_KLIPY_KEY": "${user_config.klipy_api_key}",
         "GREP_MEME_FREESOUND_KEY": "${user_config.freesound_api_key}",

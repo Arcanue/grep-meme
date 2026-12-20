@@ -38,7 +38,7 @@ You'll be asked for optional API keys. Leave them blank, or add a free [KLIPY ke
 ### Claude Code (MCP only)
 
 ```bash
-claude mcp add --transport stdio grep-meme --env KLIPY_API_KEY=your_key -- npx -y grep-meme@0.1.0 mcp
+claude mcp add --transport stdio grep-meme --env KLIPY_API_KEY=your_key -- npx -y grep-meme@0.1.1 mcp
 ```
 
 ### Codex (`~/.codex/config.toml`)
@@ -46,7 +46,7 @@ claude mcp add --transport stdio grep-meme --env KLIPY_API_KEY=your_key -- npx -
 ```toml
 [mcp_servers.grep-meme]
 command = "npx"
-args = ["-y", "grep-meme@0.1.0", "mcp"]
+args = ["-y", "grep-meme@0.1.1", "mcp"]
 env = { KLIPY_API_KEY = "your_key" }
 ```
 
@@ -55,7 +55,7 @@ env = { KLIPY_API_KEY = "your_key" }
 ```json
 {
   "mcpServers": {
-    "grep-meme": { "command": "npx", "args": ["-y", "grep-meme@0.1.0", "mcp"], "env": { "KLIPY_API_KEY": "your_key" } }
+    "grep-meme": { "command": "npx", "args": ["-y", "grep-meme@0.1.1", "mcp"], "env": { "KLIPY_API_KEY": "your_key" } }
   }
 }
 ```
