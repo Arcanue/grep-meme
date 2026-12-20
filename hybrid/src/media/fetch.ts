@@ -6,7 +6,7 @@ import { forgetResolved, resolveRecipe } from '../providers/youtube.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
 import { download, extOf, hash, log, slugify } from '../util.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from './bin.ts';
-import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
+import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
 import { probe, type ProbeInfo } from './probe.ts';
 
 export interface FetchOptions {
@@ -20,6 +20,11 @@ export interface FetchOptions {
   filename?: string;
   /** Max video height for yt-dlp downloads (default 1080). */
   maxHeight?: number;
+  /**
+   * Also save an audio-only mp3 next to a video result (default true), so every meme is available both as
+   * video+audio and as sound. Ignored when the result itself is audio or the source has no audio track.
+   */
+  audio?: boolean;
 }
 
 export interface FetchedMeme {
@@ -39,7 +44,15 @@ export interface FetchedMeme {
   attribution?: string;
   license?: string;
   cached: boolean;
+  /** Audio-only (mp3) companion of a video result, when one was produced. */
+  audioPath?: string;
+  audioCachePath?: string;
   notes: string[];
+}
+
+/** True when a file plays everywhere (Windows Media Player / QuickTime / browsers / phones): H.264 + AAC (or silent) in mp4. */
+function isUniversalMp4(info: ProbeInfo): boolean {
+  return info.hasVideo && info.videoCodec === 'h264' && (!info.hasAudio || info.audioCodec === 'aac');
 }
 
 const DIRECT_EXT = new Set(['mp4', 'webm', 'mov', 'gif', 'webp', 'mp3', 'wav', 'ogg', 'm4a', 'png', 'jpg', 'jpeg']);
@@ -90,7 +103,8 @@ async function ytdlpDownload(url: string, base: string, audioOnly: boolean, star
   else
     args.push(
       '-f',
-      `bv*[height<=${maxHeight}][ext=mp4]+ba[ext=m4a]/bv*[height<=${maxHeight}]+ba/b[height<=${maxHeight}]/bv*+ba/b`,
+      // Prefer H.264 + AAC (plays in every default player); fall back to anything and let ffmpeg transcode.
+      `bv*[height<=${maxHeight}][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=${maxHeight}][ext=mp4]+ba[ext=m4a]/bv*[height<=${maxHeight}]+ba/b[height<=${maxHeight}]/bv*+ba/b`,
       '--merge-output-format',
       'mp4',
     );
@@ -169,7 +183,10 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     const rawExt = extname(raw).slice(1).toLowerCase();
     const wantExt = target === 'original' ? rawExt : target;
     const needsTrim = !trimmedAlready && (start !== undefined || end !== undefined);
-    if (wantExt === rawExt && !needsTrim && target !== 'webm') {
+    // A "matching" mp4 can still be AV1/VP9/HEVC/Opus inside, which default players can't open: re-encode those.
+    const rawPlayable = wantExt !== 'mp4' || rawExt !== 'mp4' || isUniversalMp4(await probe(raw));
+    if (!rawPlayable) notes.push('source codec is not universally playable — re-encoded to H.264/AAC mp4');
+    if (wantExt === rawExt && !needsTrim && target !== 'webm' && rawPlayable) {
       finalPath = `${base}.${rawExt}`;
       copyFileSync(raw, finalPath);
     } else {
@@ -189,14 +206,38 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
 
   const info: ProbeInfo = await probe(finalPath);
   let out = finalPath;
+  const fmt = extname(finalPath).slice(1);
+  const stem = o.filename ? o.filename.replace(extname(o.filename), '') : slugify(meme.title, 40);
   if (o.destDir) {
     const dir = ensureDir(resolve(o.destDir));
     const ext = extname(finalPath);
-    const name = o.filename ? (extname(o.filename) ? o.filename : `${o.filename}${ext}`) : `${slugify(meme.title, 40)}${ext}`;
+    const name = o.filename ? (extname(o.filename) ? o.filename : `${o.filename}${ext}`) : `${stem}${ext}`;
     out = join(dir, name);
     copyFileSync(finalPath, out);
   }
-  const fmt = extname(finalPath).slice(1);
+
+  // Audio companion: every video meme also ships as a standalone mp3 (never fails the fetch).
+  let audioPath: string | undefined;
+  let audioCachePath: string | undefined;
+  const isVideoOut = (VIDEO_FORMATS as readonly string[]).includes(fmt);
+  if (o.audio !== false && isVideoOut && fmt !== 'gif') {
+    if (!info.hasAudio) {
+      notes.push('no audio track in this meme, so no mp3 was produced');
+    } else {
+      try {
+        audioCachePath = `${base}-audio.mp3`;
+        if (!existsSync(audioCachePath)) await prepareMeme({ input: finalPath, output: audioCachePath, format: 'mp3' });
+        audioPath = audioCachePath;
+        if (o.destDir) {
+          audioPath = join(resolve(o.destDir), `${stem}.mp3`);
+          copyFileSync(audioCachePath, audioPath);
+        }
+      } catch (e) {
+        audioPath = audioCachePath = undefined;
+        notes.push(`mp3 companion skipped: ${(e as Error).message.split('\n')[0]}`);
+      }
+    }
+  }
   if ((IMAGE_FORMATS as readonly string[]).includes(fmt) && meme.kind !== 'image') notes.push('exported a still frame');
   if (meme.greenScreen && !info.hasAlpha) notes.push('this is a green-screen clip: run prepare_meme with chromaKey:"auto" to make it transparent');
 
@@ -217,6 +258,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     attribution: meme.attribution,
     license: meme.license,
     cached,
+    ...(audioPath ? { audioPath, audioCachePath } : {}),
     notes,
   };
 }

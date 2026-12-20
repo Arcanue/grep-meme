@@ -3,7 +3,8 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { ensureItemFiles, filePath } from './pack/library.ts';
 import type { PackFile } from './pack/schema.ts';
-import { ALL_FORMATS, prepareMeme, type OutFormat, type PrepOptions } from './media/prep.ts';
+import { ALL_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat, type PrepOptions } from './media/prep.ts';
+import { probe } from './media/probe.ts';
 import { previewFile, type PreviewImage } from './media/preview.ts';
 import { getCatalog, rightsOf, toResult, type Entry } from './search/catalog.ts';
 import type { MemeResult } from './types.ts';
@@ -37,6 +38,8 @@ export interface FetchOptions {
   filename?: string;
   /** Pass-through edits; if any are set the file goes through prepare_clip on the way out. */
   prep?: Omit<PrepOptions, 'input' | 'output' | 'outDir' | 'format'>;
+  /** Also write an audio-only mp3 next to a video result (default true). */
+  audio?: boolean;
 }
 
 export interface FetchResult {
@@ -54,6 +57,8 @@ export interface FetchResult {
   license: string;
   rights: string;
   attribution?: string;
+  /** Audio-only (mp3) companion of a video result, when one was produced. */
+  audio_path?: string;
   notes: string[];
   remotion?: string;
   hyperframes?: string;
@@ -86,7 +91,17 @@ export async function fetchClip(o: FetchOptions): Promise<FetchResult> {
     hasAlpha: file.has_alpha ?? e.item.has_alpha,
     sizeBytes: file.bytes,
   };
-  if (!exact || hasPrep(o.prep)) {
+  // An mp4 that isn't H.264/AAC (AV1, VP9, HEVC, Opus…) won't open in default players: transcode it.
+  let transcode = false;
+  if (exact && file.format === 'mp4' && !hasPrep(o.prep)) {
+    try {
+      const p = await probe(libPath);
+      transcode = p.hasVideo && (p.videoCodec !== 'h264' || (p.hasAudio && p.audioCodec !== 'aac'));
+    } catch {
+      /* no ffprobe: keep the file as-is */
+    }
+  }
+  if (!exact || hasPrep(o.prep) || transcode) {
     if (!(ALL_FORMATS as readonly string[]).includes(wantFmt)) throw new Error(`Unsupported format "${wantFmt}"`);
     const name = extname(base) ? base : `${base}.${wantFmt}`;
     const r = await prepareMeme({ ...(o.prep ?? {}), input: libPath, format: wantFmt as OutFormat, ...(destDir ? { output: join(destDir, name) } : {}) });
@@ -95,6 +110,7 @@ export async function fetchClip(o: FetchOptions): Promise<FetchResult> {
     info = r.info;
     notes.push(...r.notes);
     if (!exact) notes.push(`converted ${file.format} → ${r.format}`);
+    if (transcode) notes.push('source codec is not universally playable — re-encoded to H.264/AAC mp4');
   } else if (destDir) {
     await mkdir(destDir, { recursive: true });
     const name = extname(base) ? base : `${base}.${file.format}`;
@@ -103,6 +119,18 @@ export async function fetchClip(o: FetchOptions): Promise<FetchResult> {
   } else {
     outPath = libPath;
     notes.push('No dest_dir given: path points into the pack library (read-only — copy it before editing).');
+  }
+
+  // Audio companion: every video clip also ships as a standalone mp3 (never fails the fetch).
+  let audioPath: string | undefined;
+  if (o.audio !== false && (VIDEO_FORMATS as readonly string[]).includes(fmt) && fmt !== 'gif' && info.hasAudio) {
+    try {
+      const stem = extname(outPath) ? outPath.slice(0, -extname(outPath).length) : outPath;
+      const a = await prepareMeme({ input: outPath, format: 'mp3', ...(destDir ? { output: `${stem}.mp3` } : {}) });
+      audioPath = a.path;
+    } catch (err) {
+      notes.push(`mp3 companion skipped: ${(err as Error).message.split('\n')[0]}`);
+    }
   }
 
   const license = e.item.license ?? e.pack.pack.license;
@@ -125,6 +153,7 @@ export async function fetchClip(o: FetchOptions): Promise<FetchResult> {
     license,
     rights,
     ...(e.item.attribution ?? e.pack.pack.attribution ? { attribution: e.item.attribution ?? e.pack.pack.attribution } : {}),
+    ...(audioPath ? { audio_path: audioPath } : {}),
     notes,
     ...snippets(outPath, e.item.kind, fmt, info.hasAudio),
   };

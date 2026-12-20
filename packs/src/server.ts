@@ -189,7 +189,7 @@ export function createServer(): McpServer {
     {
       title: 'Fetch clip into project',
       description:
-        'Get a clip as a file: downloads it if the pack was installed lazily (sha256-verified), then copies it into dest_dir (e.g. Remotion "public/memes", a HyperFrames project folder). Ask for another format (mp4, webm, mov, gif, mp3, wav, png…) to convert on the way; quick edits (start/end, aspect, loudnorm) are applied too. Returns the path plus a ready Remotion/HyperFrames snippet and license/attribution to credit.',
+        'Get a clip as a file: downloads it if the pack was installed lazily (sha256-verified), then copies it into dest_dir (e.g. Remotion "public/memes", a HyperFrames project folder). Ask for another format (mp4, webm, mov, gif, mp3, wav, png…) to convert on the way; quick edits (start/end, aspect, loudnorm) are applied too. Video results are always playable in default players (H.264/AAC mp4) and also come with an audio-only mp3 (audio_path; pass audio:false to skip). Returns the path plus a ready Remotion/HyperFrames snippet and license/attribution to credit.',
       inputSchema: {
         id: z.string(),
         dest_dir: z.string().optional().describe('Folder to copy into (absolute or relative to the server cwd). Omit to get the library path.'),
@@ -200,11 +200,12 @@ export function createServer(): McpServer {
         aspect: z.string().optional().describe('"9:16", "1:1", "16:9" …'),
         loudnorm: z.boolean().optional(),
         mute: z.boolean().optional(),
+        audio: z.boolean().optional().describe('Also write an mp3 of the audio next to a video result (default true).'),
       },
     },
     async (a) => {
       try {
-        const r = await fetchClip({ id: a.id, destDir: a.dest_dir, filename: a.filename, format: a.format, prep: { start: a.start, end: a.end, aspect: a.aspect, loudnorm: a.loudnorm, mute: a.mute } });
+        const r = await fetchClip({ id: a.id, destDir: a.dest_dir, filename: a.filename, format: a.format, audio: a.audio, prep: { start: a.start, end: a.end, aspect: a.aspect, loudnorm: a.loudnorm, mute: a.mute } });
         return json(r);
       } catch (e) {
         return fail(e);

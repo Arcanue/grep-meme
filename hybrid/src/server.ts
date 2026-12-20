@@ -145,7 +145,7 @@ export function createServer(): McpServer {
     {
       title: 'Download meme',
       description:
-        'Download a meme to disk (cached in ~/.grep-meme). Index/YouTube items are fetched with yt-dlp and trimmed precisely; API items are downloaded directly. Defaults: clip/gif → mp4, sticker → webm with alpha, sfx → mp3, image → original. Set dest_dir to the project asset folder (e.g. "public/memes" for Remotion) to copy it there. Returns path, duration, size, audio/alpha flags and attribution.',
+        'Download a meme to disk (cached in ~/.grep-meme). Index/YouTube items are fetched with yt-dlp and trimmed precisely; API items are downloaded directly. Defaults: clip/gif → H.264/AAC mp4 that plays in any player (other codecs are re-encoded), plus an audio-only mp3 next to it (audio_path); sticker → webm with alpha, sfx → mp3, image → original. Set dest_dir to the project asset folder (e.g. "public/memes" for Remotion) to copy it there. Returns path (+ audioPath), duration, size, audio/alpha flags and attribution.',
       inputSchema: {
         id: z.string().optional().describe('Meme id from search_memes / trending_memes.'),
         url: z.string().optional().describe('Alternatively any URL: direct media file, or a page yt-dlp supports (YouTube/Shorts, Instagram reel, X, Reddit, TikTok…).'),
@@ -155,12 +155,13 @@ export function createServer(): McpServer {
         dest_dir: z.string().optional().describe('Absolute path or path relative to the server cwd to copy the file into.'),
         filename: z.string().optional().describe('Filename for the copy (extension added if missing).'),
         max_height: z.number().int().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
+        audio: z.boolean().optional().describe('Also save an mp3 of the audio next to a video result (default true).'),
       },
       annotations: { openWorldHint: true },
     },
     async (a) => {
       try {
-        const r = await fetchMeme({ id: a.id, url: a.url, format: a.format, start: a.start, end: a.end, destDir: a.dest_dir, filename: a.filename, maxHeight: a.max_height });
+        const r = await fetchMeme({ id: a.id, url: a.url, format: a.format, start: a.start, end: a.end, destDir: a.dest_dir, filename: a.filename, maxHeight: a.max_height, audio: a.audio });
         return json(r);
       } catch (e) {
         return fail(e);
