@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { getMeme } from '../engine.ts';
@@ -202,6 +202,12 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
       notes.push(...prepped.notes);
     }
     rmSync(raw, { force: true });
+  } else if (extname(finalPath) === '.mp4' && !isUniversalMp4(await probe(finalPath))) {
+    // Cached by an older version before the playability fix (e.g. AV1): upgrade it in place once.
+    const tmp = `${base}-upgrade.mp4`; // not matched by findCached, so a crash here never poisons the cache
+    await prepareMeme({ input: finalPath, output: tmp, format: 'mp4' });
+    renameSync(tmp, finalPath);
+    notes.push('cached copy was not universally playable — re-encoded to H.264/AAC mp4');
   }
 
   const info: ProbeInfo = await probe(finalPath);

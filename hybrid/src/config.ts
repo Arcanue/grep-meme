@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { SOURCES, type SourceName } from './types.ts';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
 
 /**
