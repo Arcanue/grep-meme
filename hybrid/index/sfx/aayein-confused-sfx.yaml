@@ -1,0 +1,20 @@
+id: aayein-confused-sfx
+title: Aayein? (confused)
+kind: sfx
+quote: Aayein?
+description: The confused "aayein?" sound. Use when something makes no sense or someone says something stupid.
+tags:
+  - confused
+  - aayein
+  - hindi
+emotions:
+  - confused
+language: hi
+region: IN
+origin:
+  type: viral
+source:
+  search: aayein meme sound effect
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

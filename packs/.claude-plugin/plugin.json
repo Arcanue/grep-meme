@@ -1,0 +1,37 @@
+{
+  "name": "grep-meme-packs",
+  "version": "0.1.0",
+  "description": "Offline, self-hosted meme media packs for video agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian/Hinglish packs). Search, preview, fetch into Remotion/HyperFrames projects and prep with ffmpeg.",
+  "author": {
+    "name": "grep-meme contributors",
+    "url": "https://github.com/cyvenus/grep-meme"
+  },
+  "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
+  "repository": "https://github.com/cyvenus/grep-meme",
+  "license": "MIT",
+  "keywords": [
+    "memes",
+    "media-packs",
+    "reaction-clips",
+    "stickers",
+    "sound-effects",
+    "remotion",
+    "hyperframes",
+    "video-editing",
+    "indian-memes",
+    "offline"
+  ],
+  "icon": ".claude-plugin/icon.png",
+  "network": {
+    "hosts": [
+      "huggingface.co",
+      "*.huggingface.co",
+      "*.hf.co",
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "raw.githubusercontent.com",
+      "registry.npmjs.org"
+    ]
+  }
+}

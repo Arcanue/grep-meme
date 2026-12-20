@@ -1,0 +1,17 @@
+# Pack-level metadata for the starter pack (items.yaml holds per-item metadata).
+name: starter
+version: 1.0.0
+title: grep-meme starter pack
+description: >-
+  Small, fully original test pack: synthesized meme sound effects, text-based reaction clips,
+  GIFs, transparent stickers and meme templates, with English and Hindi/Hinglish items.
+  Made from scratch for grep-meme (no third-party footage), released as CC0.
+license: CC0-1.0
+rights: original
+attribution: Original synthetic media made for grep-meme (CC0, no credit required).
+authors:
+  - name: grep-meme contributors
+    url: https://github.com/cyvenus/grep-meme
+homepage: https://github.com/cyvenus/grep-meme/tree/main/packs
+languages: [en, hi]
+regions: [GLOBAL, IN]

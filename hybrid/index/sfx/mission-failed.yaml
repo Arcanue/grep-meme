@@ -1,0 +1,22 @@
+id: mission-failed
+title: Mission failed, we'll get 'em next time
+kind: sfx
+quote: Mission failed, we'll get 'em next time
+description: Call of Duty mission-fail voice line and music. Use after failing at something, a botched plan, or losing.
+tags:
+  - call of duty
+  - fail
+  - game
+emotions:
+  - fail
+  - defeat
+language: en
+region: GLOBAL
+origin:
+  type: game
+  name: Call of Duty
+source:
+  search: mission failed well get em next time sound
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

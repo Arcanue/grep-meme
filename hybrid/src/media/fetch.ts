@@ -1,0 +1,222 @@
+import { copyFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { basename, extname, join, resolve } from 'node:path';
+import { ensureDir, paths } from '../config.ts';
+import { getMeme } from '../engine.ts';
+import { forgetResolved, resolveRecipe } from '../providers/youtube.ts';
+import type { Kind, MediaVariant, MemeResult } from '../types.ts';
+import { download, extOf, hash, log, slugify } from '../util.ts';
+import { findYtdlp, run, ytdlpBaseArgs } from './bin.ts';
+import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
+import { probe, type ProbeInfo } from './probe.ts';
+
+export interface FetchOptions {
+  id?: string;
+  url?: string;
+  format?: OutFormat | 'original';
+  start?: number;
+  end?: number;
+  /** Copy the result here (e.g. your Remotion `public/memes` folder). */
+  destDir?: string;
+  filename?: string;
+  /** Max video height for yt-dlp downloads (default 1080). */
+  maxHeight?: number;
+}
+
+export interface FetchedMeme {
+  path: string;
+  cachePath: string;
+  id: string;
+  title: string;
+  kind: Kind;
+  format: string;
+  duration?: number;
+  width?: number;
+  height?: number;
+  hasAudio: boolean;
+  hasAlpha: boolean;
+  sizeBytes: number;
+  sourceUrl?: string;
+  attribution?: string;
+  license?: string;
+  cached: boolean;
+  notes: string[];
+}
+
+const DIRECT_EXT = new Set(['mp4', 'webm', 'mov', 'gif', 'webp', 'mp3', 'wav', 'ogg', 'm4a', 'png', 'jpg', 'jpeg']);
+
+function defaultFormat(kind: Kind): OutFormat | 'original' {
+  switch (kind) {
+    case 'clip':
+    case 'gif':
+      return 'mp4';
+    case 'sticker':
+      return 'webm';
+    case 'sfx':
+      return 'mp3';
+    case 'image':
+      return 'original';
+  }
+}
+
+function fromUrl(url: string): MemeResult {
+  const ext = extOf(url);
+  if (ext && DIRECT_EXT.has(ext)) {
+    const fmt = ext === 'jpeg' ? 'jpg' : ext;
+    const kind: Kind = ['mp3', 'wav', 'ogg', 'm4a'].includes(fmt) ? 'sfx' : ['png', 'jpg'].includes(fmt) ? 'image' : fmt === 'gif' || fmt === 'webp' ? 'gif' : 'clip';
+    return { id: `url:${hash(url)}`, source: 'index', kind, title: basename(new URL(url).pathname, `.${ext}`), tags: [], media: [{ url, format: fmt }], pageUrl: url };
+  }
+  // Any page yt-dlp understands: YouTube, Instagram reels, X/Twitter, Reddit, TikTok, …
+  return { id: `url:${hash(url)}`, source: 'youtube', kind: 'clip', title: url, tags: [], media: [], recipe: { url }, pageUrl: url };
+}
+
+/** Pick the best direct rendition for the target format. */
+export function pickVariant(media: MediaVariant[], target: OutFormat | 'original', kind: Kind): MediaVariant | undefined {
+  if (!media.length) return undefined;
+  const byQ = (fmt: string) => media.find((m) => m.format === fmt && (m.quality ?? 'hd') === 'hd') ?? media.find((m) => m.format === fmt);
+  if (target === 'original') return media[0];
+  if (kind === 'sticker' || target === 'webm' || target === 'mov') {
+    // Need alpha: transparent webm > webp (animated, alpha) > gif (1-bit alpha) > anything.
+    return media.find((m) => m.format === 'webm' && m.transparent) ?? byQ('webp') ?? byQ('gif') ?? byQ('webm') ?? byQ('mp4') ?? media[0];
+  }
+  if ((AUDIO_FORMATS as readonly string[]).includes(target)) return byQ(target) ?? byQ('mp3') ?? byQ('ogg') ?? media[0];
+  if ((IMAGE_FORMATS as readonly string[]).includes(target)) return byQ(target) ?? byQ('png') ?? byQ('jpg') ?? byQ('webp') ?? media[0];
+  return byQ(target) ?? byQ('mp4') ?? byQ('webm') ?? byQ('gif') ?? byQ('webp') ?? byQ('png') ?? byQ('jpg') ?? media[0];
+}
+
+async function ytdlpDownload(url: string, base: string, audioOnly: boolean, start?: number, end?: number, maxHeight = 1080): Promise<string> {
+  const bin = await findYtdlp();
+  const args = [...ytdlpBaseArgs(), '-o', `${base}.%(ext)s`, '--print', 'after_move:filepath', '--no-simulate'];
+  if (audioOnly) args.push('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0');
+  else
+    args.push(
+      '-f',
+      `bv*[height<=${maxHeight}][ext=mp4]+ba[ext=m4a]/bv*[height<=${maxHeight}]+ba/b[height<=${maxHeight}]/bv*+ba/b`,
+      '--merge-output-format',
+      'mp4',
+    );
+  if (start !== undefined || end !== undefined) {
+    args.push('--download-sections', `*${start ?? 0}-${end ?? 'inf'}`, '--force-keyframes-at-cuts');
+  }
+  args.push(url);
+  const r = await run(bin, args, { timeoutMs: 10 * 60_000 });
+  const file = r.stdout.trim().split('\n').filter(Boolean).at(-1);
+  if (r.code !== 0 || !file || !existsSync(file)) {
+    throw new Error(`yt-dlp failed for ${url}: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' | ')}`);
+  }
+  return file;
+}
+
+function findCached(base: string): string | undefined {
+  const dir = paths.media;
+  const prefix = basename(base) + '.';
+  if (!existsSync(dir)) return undefined;
+  const f = readdirSync(dir).find((n) => n.startsWith(prefix) && !n.endsWith('.part') && !n.includes('.raw.'));
+  return f ? join(dir, f) : undefined;
+}
+
+/**
+ * Fetch a meme to local disk: resolves index recipes / YouTube via yt-dlp, downloads direct media from
+ * APIs, trims, converts to the requested format and (optionally) copies it into your project.
+ */
+export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
+  if (!o.id && !o.url) throw new Error('Pass an id (from search_memes) or a url.');
+  const meme = o.id ? getMeme(o.id) : fromUrl(o.url!);
+  if (!meme) throw new Error(`Unknown meme id "${o.id}". Run search_memes first (ids are remembered after a search).`);
+
+  const target = o.format ?? defaultFormat(meme.kind);
+  if (target !== 'original' && !(ALL_FORMATS as readonly string[]).includes(target)) throw new Error(`Unsupported format "${target}"`);
+  const start = o.start ?? meme.recipe?.start;
+  const end = o.end ?? meme.recipe?.end;
+  const notes: string[] = [];
+  ensureDir(paths.media);
+
+  const key = `${meme.id}|${target}|${start ?? ''}|${end ?? ''}|${o.maxHeight ?? ''}`;
+  const base = join(paths.media, `${slugify(meme.title, 40)}-${hash(key, 8)}`);
+  let finalPath = findCached(base);
+  const cached = !!finalPath;
+  let sourceUrl = meme.pageUrl;
+
+  if (!finalPath) {
+    const audioTarget = target !== 'original' && (AUDIO_FORMATS as readonly string[]).includes(target);
+    let raw: string;
+    let trimmedAlready = false;
+
+    if (meme.recipe) {
+      const intent = { title: meme.title, quote: meme.quote, tags: meme.tags, kind: meme.kind };
+      let resolved = await resolveRecipe(meme.id, meme.recipe, intent);
+      try {
+        raw = await ytdlpDownload(resolved.url, `${base}.raw`, audioTarget || meme.kind === 'sfx', start, end, o.maxHeight);
+      } catch (e) {
+        // Link rot: drop the cached/pinned pick and fall back to a fresh search if the recipe has one.
+        if (!meme.recipe.search) throw e;
+        log(`download failed (${(e as Error).message}); re-searching`);
+        forgetResolved(meme.id);
+        resolved = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent);
+        raw = await ytdlpDownload(resolved.url, `${base}.raw`, audioTarget || meme.kind === 'sfx', start, end, o.maxHeight);
+        notes.push('pinned source was unavailable; used a search fallback');
+      }
+      sourceUrl = resolved.url;
+      if (resolved.via === 'search') notes.push(`resolved via YouTube search → "${resolved.title}"`);
+      trimmedAlready = start !== undefined || end !== undefined;
+    } else {
+      const v = pickVariant(meme.media, target, meme.kind);
+      if (!v) throw new Error(`No downloadable media for ${meme.id}`);
+      const ext = v.format === 'jpeg' ? 'jpg' : v.format || extOf(v.url) || 'bin';
+      raw = await download(v.url, `${base}.raw.${ext}`);
+      sourceUrl = meme.pageUrl ?? v.url;
+    }
+
+    const rawExt = extname(raw).slice(1).toLowerCase();
+    const wantExt = target === 'original' ? rawExt : target;
+    const needsTrim = !trimmedAlready && (start !== undefined || end !== undefined);
+    if (wantExt === rawExt && !needsTrim && target !== 'webm') {
+      finalPath = `${base}.${rawExt}`;
+      copyFileSync(raw, finalPath);
+    } else {
+      const fmt = (ALL_FORMATS as readonly string[]).includes(wantExt) ? (wantExt as OutFormat) : 'mp4';
+      const prepped = await prepareMeme({
+        input: raw,
+        output: `${base}.${fmt}`,
+        format: fmt,
+        start: needsTrim ? start : undefined,
+        end: needsTrim ? end : undefined,
+      });
+      finalPath = prepped.path;
+      notes.push(...prepped.notes);
+    }
+    rmSync(raw, { force: true });
+  }
+
+  const info: ProbeInfo = await probe(finalPath);
+  let out = finalPath;
+  if (o.destDir) {
+    const dir = ensureDir(resolve(o.destDir));
+    const ext = extname(finalPath);
+    const name = o.filename ? (extname(o.filename) ? o.filename : `${o.filename}${ext}`) : `${slugify(meme.title, 40)}${ext}`;
+    out = join(dir, name);
+    copyFileSync(finalPath, out);
+  }
+  const fmt = extname(finalPath).slice(1);
+  if ((IMAGE_FORMATS as readonly string[]).includes(fmt) && meme.kind !== 'image') notes.push('exported a still frame');
+  if (meme.greenScreen && !info.hasAlpha) notes.push('this is a green-screen clip: run prepare_meme with chromaKey:"auto" to make it transparent');
+
+  return {
+    path: out,
+    cachePath: finalPath,
+    id: meme.id,
+    title: meme.title,
+    kind: meme.kind,
+    format: fmt,
+    duration: info.duration,
+    width: info.width,
+    height: info.height,
+    hasAudio: info.hasAudio,
+    hasAlpha: info.hasAlpha,
+    sizeBytes: info.sizeBytes,
+    sourceUrl,
+    attribution: meme.attribution,
+    license: meme.license,
+    cached,
+    notes,
+  };
+}

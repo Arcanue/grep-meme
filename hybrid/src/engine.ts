@@ -1,0 +1,152 @@
+import { settings } from './config.ts';
+import { entryToResult } from './index/load.ts';
+import { freesound } from './providers/freesound.ts';
+import { giphy } from './providers/giphy.ts';
+import { imgflip } from './providers/imgflip.ts';
+import { klipy } from './providers/klipy.ts';
+import { myinstants } from './providers/myinstants.ts';
+import { tenor } from './providers/tenor.ts';
+import { youtube } from './providers/youtube.ts';
+import { getLocalSearch } from './search/local.ts';
+import { recall, remember } from './store.ts';
+import type { Kind, MemeResult, Provider, SearchQuery, SourceName } from './types.ts';
+import { log, withTimeout } from './util.ts';
+
+export const PROVIDERS: Provider[] = [klipy, youtube, myinstants, freesound, imgflip, giphy, tenor];
+
+export interface SourceStatus {
+  name: SourceName;
+  kinds: readonly Kind[];
+  enabled: boolean;
+  reason?: string;
+  about: string;
+}
+
+export function sourceStatus(): SourceStatus[] {
+  const local = getLocalSearch();
+  const list: SourceStatus[] = [
+    {
+      name: 'index',
+      kinds: ['clip', 'sfx', 'gif', 'sticker', 'image'],
+      enabled: !settings.sources || settings.sources.has('index'),
+      about: `Community meme index (${local.size} curated entries incl. Indian, global & anime memes; recipes fetched locally with yt-dlp).`,
+    },
+  ];
+  for (const p of PROVIDERS) {
+    const a = p.available();
+    const allowed = !settings.sources || settings.sources.has(p.name);
+    list.push({
+      name: p.name,
+      kinds: p.kinds,
+      enabled: a.ok && allowed,
+      reason: !allowed ? 'disabled by GREP_MEME_SOURCES' : a.reason,
+      about: p.about,
+    });
+  }
+  return list;
+}
+
+function activeProviders(kinds?: Kind[], only?: SourceName[]): Provider[] {
+  return PROVIDERS.filter((p) => {
+    if (settings.sources && !settings.sources.has(p.name)) return false;
+    if (only?.length && !only.includes(p.name)) return false;
+    if (!p.available().ok) return false;
+    if (kinds?.length && !p.kinds.some((k) => kinds.includes(k))) return false;
+    return true;
+  });
+}
+
+export interface SearchOptions extends SearchQuery {
+  sources?: SourceName[];
+  mode?: 'hybrid' | 'keyword' | 'semantic';
+}
+
+export interface SearchOutcome {
+  results: MemeResult[];
+  errors: { source: SourceName; error: string }[];
+  searched: SourceName[];
+}
+
+/**
+ * Search all enabled sources in parallel. Curated index hits come first (they carry descriptions,
+ * quotes and moods), then live results interleaved round-robin across providers.
+ */
+export async function searchMemes(o: SearchOptions): Promise<SearchOutcome> {
+  const useIndex = (!settings.sources || settings.sources.has('index')) && (!o.sources?.length || o.sources.includes('index'));
+  const providers = activeProviders(o.kinds, o.sources);
+  const errors: SearchOutcome['errors'] = [];
+  const perProvider = Math.max(4, Math.ceil(o.limit / Math.max(1, providers.length)) + 2);
+
+  const [indexHits, ...live] = await Promise.all([
+    useIndex ? getLocalSearch().search({ ...o, limit: o.limit }, o.mode) : Promise.resolve([] as MemeResult[]),
+    ...providers.map((p) =>
+      withTimeout(p.search({ ...o, limit: perProvider }), p.name === 'youtube' ? 25_000 : settings.timeoutMs + 2000, p.name).catch((e: Error) => {
+        errors.push({ source: p.name, error: e.message.slice(0, 200) });
+        log(`${p.name} search failed: ${e.message}`);
+        return [] as MemeResult[];
+      }),
+    ),
+  ]);
+
+  const filtered = live.map((list) =>
+    list.filter((r) => (!o.kinds?.length || o.kinds.includes(r.kind)) && (!o.safe || !r.nsfw)),
+  );
+
+  // Confident index hits lead (curated, with quotes & usage notes); best-guess ones are mixed in with live results.
+  const strong = indexHits.filter((r) => r.confidence === 'high').slice(0, Math.ceil(o.limit / 2));
+  const weak = indexHits.filter((r) => !strong.includes(r));
+  const queues = [weak, ...filtered];
+  const merged: MemeResult[] = [...strong];
+  const seen = new Set(merged.map((r) => r.id));
+  for (let i = 0; merged.length < o.limit && queues.some((q) => q.length > i); i++) {
+    for (const q of queues) {
+      const r = q[i];
+      if (r && !seen.has(r.id)) {
+        merged.push(r);
+        seen.add(r.id);
+        if (merged.length >= o.limit) break;
+      }
+    }
+  }
+  remember(merged);
+  return { results: merged, errors, searched: [...(useIndex ? (['index'] as SourceName[]) : []), ...providers.map((p) => p.name)] };
+}
+
+export async function trendingMemes(o: Omit<SearchOptions, 'query'>): Promise<SearchOutcome> {
+  const providers = activeProviders(o.kinds, o.sources).filter((p) => p.trending);
+  const errors: SearchOutcome['errors'] = [];
+  const per = Math.max(4, Math.ceil(o.limit / Math.max(1, providers.length + 1)));
+  const lists = await Promise.all(
+    providers.map((p) =>
+      withTimeout(p.trending!({ ...o, limit: per }), settings.timeoutMs + 2000, p.name).catch((e: Error) => {
+        errors.push({ source: p.name, error: e.message.slice(0, 200) });
+        return [] as MemeResult[];
+      }),
+    ),
+  );
+  const useIndex = (!settings.sources || settings.sources.has('index')) && (!o.sources?.length || o.sources.includes('index'));
+  if (useIndex) lists.unshift(getLocalSearch().sample({ ...o, limit: per }));
+  const out: MemeResult[] = [];
+  const max = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < max && out.length < o.limit; i++) for (const l of lists) if (l[i] && out.length < o.limit) out.push(l[i]!);
+  remember(out);
+  return { results: out, errors, searched: [...(useIndex ? (['index'] as SourceName[]) : []), ...providers.map((p) => p.name)] };
+}
+
+/** Look up a meme by id: index entries, previously-seen results, or a bare YouTube id/url. */
+export function getMeme(id: string): MemeResult | undefined {
+  if (id.startsWith('index:')) {
+    const e = getLocalSearch().get(id.slice(6));
+    return e ? entryToResult(e) : undefined;
+  }
+  const r = recall(id);
+  if (r) return r;
+  const yt = /^youtube:([\w-]{11})$/.exec(id);
+  if (yt) {
+    const url = `https://www.youtube.com/watch?v=${yt[1]}`;
+    return { id, source: 'youtube', kind: 'clip', title: yt[1]!, tags: [], media: [], recipe: { url }, pageUrl: url, previewUrl: `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg` };
+  }
+  // Bare index id without prefix.
+  const e = getLocalSearch().get(id);
+  return e ? entryToResult(e) : undefined;
+}

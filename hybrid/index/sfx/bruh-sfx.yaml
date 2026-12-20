@@ -1,0 +1,19 @@
+id: bruh-sfx
+title: Bruh
+kind: sfx
+quote: Bruh
+description: A flat, disappointed "bruh". Use for disbelief at something dumb, fails, or disappointment.
+tags:
+  - bruh
+  - disappointed
+emotions:
+  - disappointed
+language: en
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: bruh sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

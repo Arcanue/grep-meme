@@ -1,0 +1,27 @@
+id: cid-kuch-toh-gadbad-hai
+title: Kuch toh gadbad hai, Daya
+kind: clip
+quote: Daya, kuch toh gadbad hai
+description: ACP Pradyuman narrows his eyes and senses something is off. Use when something looks suspicious, numbers don't add up or a plan smells fishy.
+tags:
+  - cid
+  - acp pradyuman
+  - daya
+  - detective
+  - investigation
+emotions:
+  - suspicious
+  - thinking
+aliases:
+  - kuch to gadbad hai
+language: hi
+region: IN
+origin:
+  type: tv
+  name: CID
+  year: 1998
+source:
+  search: kuch toh gadbad hai daya meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

@@ -1,0 +1,20 @@
+id: ba-dum-tss
+title: Ba dum tss (rimshot)
+kind: sfx
+description: Drum rimshot after a joke. Use after a pun, a dad joke, or a cheesy line.
+tags:
+  - rimshot
+  - drum
+  - joke
+  - pun
+emotions:
+  - joke
+  - cheesy
+region: GLOBAL
+origin:
+  type: other
+source:
+  search: ba dum tss sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

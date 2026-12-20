@@ -1,0 +1,19 @@
+id: censor-beep
+title: Censor beep
+kind: sfx
+description: TV censor bleep. Use to bleep out swear words or for comedic censoring.
+tags:
+  - censor
+  - beep
+  - bleep
+emotions:
+  - censored
+  - funny
+region: GLOBAL
+origin:
+  type: other
+source:
+  search: censor beep sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

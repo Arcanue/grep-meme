@@ -1,0 +1,53 @@
+---
+name: add-meme
+description: Add a meme to the grep-meme community index, for personal use or as a pull request to the open-source repo. Use when the user wants to save, add, request or contribute a meme, reaction clip or meme sound that grep-meme couldn't find, or to curate memes in bulk (e.g. "add these 10 Tamil memes").
+argument-hint: "[meme name, quote or link]"
+---
+
+# Add a meme to the grep-meme index
+
+The index stores **recipes, not media**: a title, the quote, a description of when to use it, tags and moods, plus how to get it. "How to get it" is a YouTube search query, a pinned URL, or both, with optional start/end seconds. grep-meme fetches it locally with yt-dlp.
+
+## Steps
+
+1. **Identify the meme.** Get the exact quote (original language, romanised Hinglish is fine), where it's from (film, show or viral, plus year if known), and what moment it's used for. Ask the user if it's unclear. Don't guess the origin; leave `origin.name` out if you're unsure.
+2. **Find a good source:**
+   - `search_memes {query, sources: ["youtube"]}` for "<quote> meme template". Short uploads (under 20 s) titled "template", "green screen" or "no copyright" are ideal.
+   - `preview_meme` the best candidate to confirm it's the right moment.
+   - If the clip sits inside a longer video, note the `start`/`end` seconds.
+3. **Write a self-healing source.** Always include `search` (a query that reliably finds a short upload). Add `url` plus `start`/`end` only when you've confirmed a specific upload. If that URL dies, search takes over.
+4. **Save it** with `add_meme_to_index`:
+   - `title`: the meme's common name. `quote`: the exact line.
+   - `description`: what happens, then **"Use when/for …"**. This drives semantic search, so describe the *situations* an editor would use it in.
+   - `tags`: show/film, characters, actor, language words. `emotions`: 1–4 moods (shocked, suspicious, sad…).
+   - `language` (`hi`, `ta`, `te`, `en`…), `region` (`IN`, `US`, `GLOBAL`), `origin {type, name?, year?}`.
+   - `green_screen: true` if the source is a green-screen template.
+   - `verify: true` to check the source resolves.
+
+   With no `repo_dir`, it goes to the user's personal index (`~/.grep-meme/index`) and is searchable immediately.
+5. **Contribute upstream (optional):** pass `repo_dir` pointing at a clone of the grep-meme repo. Then run `grep-meme validate` and open a PR, using the commands the tool prints. The PR check validates the schema and duplicates automatically.
+
+## Quality bar
+
+- One meme = one entry. No compilations, full episodes or 10-minute videos (`max_duration` is 30–60 s for clips, 15 s for SFX).
+- No hate, slurs, sexual content or harassment of private individuals. Mark anything borderline `nsfw: true`.
+- Don't add memes that exist only to mock a real private person.
+- Keep descriptions factual and useful. Don't paste copyrighted lyrics or scripts beyond the meme quote itself.
+
+## Example
+
+```yaml
+id: cid-kuch-toh-gadbad-hai
+title: Kuch toh gadbad hai, Daya
+kind: clip
+quote: Daya, kuch toh gadbad hai
+description: ACP Pradyuman narrows his eyes and senses something is off. Use when something looks suspicious, numbers don't add up or a plan smells fishy.
+tags: [cid, acp pradyuman, daya, detective, investigation]
+emotions: [suspicious, thinking]
+language: hi
+region: IN
+origin: { type: tv, name: CID, year: 1998 }
+source:
+  search: kuch toh gadbad hai daya meme template
+  max_duration: 30
+```

@@ -1,0 +1,23 @@
+id: confused-travolta
+title: Confused Travolta
+kind: clip
+description: John Travolta looking around confused. Use when lost, searching for something, or nothing makes sense.
+tags:
+  - john travolta
+  - pulp fiction
+  - confused
+  - lost
+emotions:
+  - confused
+  - lost
+region: GLOBAL
+origin:
+  type: film
+  name: Pulp Fiction
+  year: 1994
+source:
+  search: confused travolta meme green screen
+  max_duration: 20
+  green_screen: true
+added_by: grep-meme maintainers
+added_at: 2026-12-14

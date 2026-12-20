@@ -1,0 +1,57 @@
+{
+  "name": "grep-meme",
+  "version": "0.1.0",
+  "description": "Local MCP server + Claude Code plugin that finds memes, reaction clips, GIFs, stickers and meme sounds (incl. Indian memes) and drops them into your video edits.",
+  "type": "module",
+  "bin": {
+    "grep-meme": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "index",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "node src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "validate": "node src/cli.ts validate",
+    "check-links": "node src/cli.ts check-links",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "memes",
+    "gif",
+    "stickers",
+    "sound-effects",
+    "video-editing",
+    "remotion",
+    "claude-code",
+    "codex",
+    "indian-memes"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cyvenus/grep-meme.git",
+    "directory": "hybrid"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "minisearch": "^7.2.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
+}

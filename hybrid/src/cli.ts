@@ -1,0 +1,222 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { parse as parseYaml } from 'yaml';
+import { VERSION, paths, settings } from './config.ts';
+import type { Kind, SourceName } from './types.ts';
+
+const HELP = `grep-meme v${VERSION} — memes, reaction clips, GIFs, stickers & meme sounds for your video edits
+
+Usage: grep-meme <command> [options]
+
+  mcp                         Start the MCP server on stdio (default when run with no command)
+  search <query>              Search all sources   [--kind clip,gif,sticker,sfx,image] [--lang hi] [--region IN]
+                                                   [--source index,youtube,...] [--limit 12] [--json] [--unsafe]
+  trending                    Trending memes        [--kind ..] [--region IN] [--limit 12] [--json]
+  fetch <id|url>              Download a meme       [--format mp4|webm|mov|gif|mp3|wav|png|original]
+                                                   [--start s] [--end s] [--dest dir] [--name file]
+  prep <file>                 Prepare for editing   [--key auto|green|blue|#hex] [--aspect 9:16] [--fit cover|contain]
+                                                   [--format webm|mov|mp4|gif|mp3] [--start s] [--end s] [--crop]
+                                                   [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
+                                                   [--fade-out s] [--height px] [--out path]
+  sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
+  add                         Add an entry to the index (interactive flags or --from file.yaml)
+                                --title --kind --description --tags a,b --quote --lang --region --search --url
+                                --start --end --green-screen --origin-type --origin-name --repo <clone> --verify
+  validate [dir]              Validate index YAML (schema, ids, duplicates). Default: bundled index
+  check-links [dir]           Verify every entry's source still resolves (uses yt-dlp)  [--only id1,id2]
+
+Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_HOME, GREP_MEME_SOURCES,
+     GREP_MEME_SEMANTIC=0, GREP_MEME_REGION=in, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
+Docs: https://github.com/cyvenus/grep-meme`;
+
+const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
+const numOpt = (v?: string | boolean) => (typeof v === 'string' && v !== '' ? Number(v) : undefined);
+
+async function main(): Promise<void> {
+  const [cmd = process.stdin.isTTY ? 'help' : 'mcp', ...rest] = process.argv.slice(2);
+  const { values: o, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    strict: false,
+    options: {
+      kind: { type: 'string' }, lang: { type: 'string' }, region: { type: 'string' }, source: { type: 'string' },
+      limit: { type: 'string' }, json: { type: 'boolean' }, unsafe: { type: 'boolean' }, mode: { type: 'string' },
+      format: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, dest: { type: 'string' }, name: { type: 'string' },
+      key: { type: 'string' }, aspect: { type: 'string' }, fit: { type: 'string' }, crop: { type: 'boolean' }, loudnorm: { type: 'boolean' },
+      volume: { type: 'string' }, mute: { type: 'boolean' }, speed: { type: 'string' }, 'fade-in': { type: 'string' }, 'fade-out': { type: 'string' },
+      height: { type: 'string' }, width: { type: 'string' }, out: { type: 'string' },
+      title: { type: 'string' }, description: { type: 'string' }, tags: { type: 'string' }, emotions: { type: 'string' }, quote: { type: 'string' },
+      search: { type: 'string' }, url: { type: 'string' }, 'green-screen': { type: 'boolean' }, 'origin-type': { type: 'string' },
+      'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
+      from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
+      overwrite: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+    },
+  });
+  const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
+
+  if (o.version || cmd === '--version' || cmd === '-v') return void console.log(VERSION);
+  if (o.help || cmd === 'help' || cmd === '--help' || cmd === '-h') return void console.log(HELP);
+
+  switch (cmd) {
+    case 'mcp':
+    case 'serve': {
+      const { startServer } = await import('./server.ts');
+      return startServer();
+    }
+
+    case 'search':
+    case 'trending': {
+      const { searchMemes, trendingMemes } = await import('./engine.ts');
+      const q = positionals.join(' ').trim();
+      if (cmd === 'search' && !q) throw new Error('Usage: grep-meme search <query>');
+      const base = {
+        kinds: list(o.kind) as Kind[] | undefined,
+        language: s('lang'),
+        region: s('region') ?? (cmd === 'trending' ? settings.region : undefined),
+        sources: list(o.source) as SourceName[] | undefined,
+        limit: numOpt(o.limit) ?? 12,
+        safe: !o.unsafe && settings.safe,
+      };
+      const out = cmd === 'search' ? await searchMemes({ ...base, query: q, mode: s('mode') as never }) : await trendingMemes(base);
+      if (o.json) return void console.log(JSON.stringify(out, null, 2));
+      for (const r of out.results) {
+        const meta = [r.kind, r.source, r.duration ? `${Math.round(r.duration * 10) / 10}s` : '', r.language ?? '', r.transparent ? 'alpha' : '', r.greenScreen ? 'greenscreen' : '']
+          .filter(Boolean)
+          .join(' · ');
+        console.log(`\x1b[1m${r.title}\x1b[0m  \x1b[2m${meta}\x1b[0m\n  ${r.id}${r.quote ? `\n  “${r.quote}”` : ''}`);
+      }
+      if (!out.results.length) console.log('No results.');
+      for (const e of out.errors) console.error(`  ! ${e.source}: ${e.error}`);
+      return;
+    }
+
+    case 'fetch': {
+      const target = positionals[0];
+      if (!target) throw new Error('Usage: grep-meme fetch <id|url> [--format mp4] [--dest dir]');
+      const { fetchMeme } = await import('./media/fetch.ts');
+      const isUrl = /^https?:\/\//.test(target);
+      const r = await fetchMeme({
+        id: isUrl ? undefined : target,
+        url: isUrl ? target : undefined,
+        format: s('format') as never,
+        start: numOpt(o.start),
+        end: numOpt(o.end),
+        destDir: s('dest'),
+        filename: s('name'),
+      });
+      return void console.log(o.json ? JSON.stringify(r, null, 2) : `${r.path}\n  ${r.format} · ${r.duration ?? '?'}s · ${r.width ?? '-'}x${r.height ?? '-'} · audio:${r.hasAudio} · alpha:${r.hasAlpha}${r.attribution ? `\n  ${r.attribution}` : ''}${r.notes.map((n) => `\n  note: ${n}`).join('')}`);
+    }
+
+    case 'prep':
+    case 'prepare': {
+      const input = positionals[0];
+      if (!input) throw new Error('Usage: grep-meme prep <file> [--key auto] [--aspect 9:16] ...');
+      const { prepareMeme } = await import('./media/prep.ts');
+      const r = await prepareMeme({
+        input,
+        output: s('out'),
+        format: s('format') as never,
+        start: numOpt(o.start),
+        end: numOpt(o.end),
+        chromaKey: s('key'),
+        autoCrop: !!o.crop,
+        aspect: s('aspect'),
+        fit: s('fit') as never,
+        width: numOpt(o.width),
+        height: numOpt(o.height),
+        speed: numOpt(o.speed),
+        loudnorm: !!o.loudnorm,
+        volume: numOpt(o.volume),
+        mute: !!o.mute,
+        fadeIn: numOpt(o['fade-in']),
+        fadeOut: numOpt(o['fade-out']),
+      });
+      return void console.log(o.json ? JSON.stringify(r, null, 2) : `${r.path}\n  ${r.format} · ${r.info.duration ?? '?'}s · ${r.info.width}x${r.info.height} · alpha:${r.info.hasAlpha} · audio:${r.info.hasAudio}${r.notes.map((n) => `\n  note: ${n}`).join('')}`);
+    }
+
+    case 'sources':
+    case 'doctor': {
+      const { sourceStatus } = await import('./engine.ts');
+      const { findFfmpeg, findYtdlp } = await import('./media/bin.ts');
+      const ff = findFfmpeg();
+      let yt = 'not installed (auto-downloads on first clip fetch)';
+      try {
+        yt = await findYtdlp(false);
+      } catch {}
+      console.log(`grep-meme v${VERSION}   home: ${paths.home}\n`);
+      for (const st of sourceStatus()) {
+        console.log(`${st.enabled ? '\x1b[32m✔\x1b[0m' : '\x1b[2m✘\x1b[0m'} ${st.name.padEnd(11)} ${st.kinds.join(',').padEnd(26)} ${st.enabled ? '' : `\x1b[33m${st.reason ?? ''}\x1b[0m`}\n    \x1b[2m${st.about}\x1b[0m`);
+      }
+      console.log(`\nffmpeg:  ${ff.ffmpeg ?? '\x1b[31mmissing\x1b[0m'}\nffprobe: ${ff.ffprobe ?? '\x1b[31mmissing\x1b[0m'}\nyt-dlp:  ${yt}\nsemantic search: ${settings.semantic ? `on (${settings.embeddingModel})` : 'off'}`);
+      return;
+    }
+
+    case 'add': {
+      const { addEntry } = await import('./contrib/index.ts');
+      let input: Record<string, unknown>;
+      if (s('from')) {
+        input = parseYaml(readFileSync(resolve(s('from')!), 'utf8')) as Record<string, unknown>;
+      } else {
+        if (!s('title') || !s('kind') || !s('description')) throw new Error('add needs --title, --kind and --description (or --from file.yaml). See grep-meme help.');
+        input = {
+          id: s('id'),
+          title: s('title'),
+          kind: s('kind'),
+          description: s('description'),
+          quote: s('quote'),
+          tags: list(o.tags) ?? [],
+          emotions: list(o.emotions),
+          language: s('lang'),
+          region: s('region'),
+          origin: s('origin-type') ? { type: s('origin-type'), name: s('origin-name'), year: numOpt(o['origin-year']) } : undefined,
+          source: { search: s('search'), url: s('url'), start: numOpt(o.start), end: numOpt(o.end), max_duration: numOpt(o['max-duration']), green_screen: !!o['green-screen'] },
+          added_by: s('by'),
+        };
+      }
+      const r = await addEntry(input as never, { repoDir: s('repo'), verify: !!o.verify, overwrite: !!o.overwrite });
+      console.log(`✔ wrote ${r.file}`);
+      for (const d of r.duplicates) console.log(`  ! possible duplicate: ${d.id} (${d.why})`);
+      if (r.verification) console.log(`  ${r.verification.ok ? '✔' : '✘'} ${r.verification.detail}`);
+      console.log(`  ${r.next}`);
+      return;
+    }
+
+    case 'validate': {
+      const { validateDir } = await import('./contrib/index.ts');
+      const dir = resolve(positionals[0] ?? paths.bundledIndex);
+      const r = validateDir(dir);
+      for (const e of r.errors) console.log(`\x1b[31m✘\x1b[0m ${e.file}: ${e.message}`);
+      for (const w of r.warnings) console.log(`\x1b[33m!\x1b[0m ${w.file}: ${w.message}`);
+      console.log(`${r.valid}/${r.files} valid, ${r.errors.length} errors, ${r.warnings.length} warnings`);
+      if (r.errors.length) process.exitCode = 1;
+      return;
+    }
+
+    case 'check-links': {
+      const { checkLinks } = await import('./contrib/index.ts');
+      const dir = resolve(positionals[0] ?? paths.bundledIndex);
+      const res = await checkLinks(dir, { only: list(o.only) });
+      let bad = 0;
+      for (const r of res) {
+        if (!r.ok) bad++;
+        const weak = r.detail.includes('WEAK');
+        if (!r.ok || weak || !o.json) console.log(`${r.ok ? (weak ? '\x1b[33m~\x1b[0m' : '\x1b[32m✔\x1b[0m') : '\x1b[31m✘\x1b[0m'} ${r.id}: ${r.detail}`);
+      }
+      if (o.json) console.log(JSON.stringify(res, null, 2));
+      console.log(`${res.length - bad}/${res.length} sources resolve`);
+      if (bad) process.exitCode = 1;
+      return;
+    }
+
+    default:
+      console.error(`Unknown command "${cmd}".\n`);
+      console.log(HELP);
+      process.exitCode = 1;
+  }
+}
+
+main().catch((e: Error) => {
+  console.error(`grep-meme: ${e.message}`);
+  process.exit(1);
+});

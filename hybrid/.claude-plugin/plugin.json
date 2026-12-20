@@ -1,0 +1,40 @@
+{
+  "name": "grep-meme",
+  "version": "0.1.0",
+  "description": "Find and drop memes into video edits: reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, including a curated Indian meme index. Local MCP server with semantic search, yt-dlp fetching and ffmpeg prep (green-screen keying, 9:16 crops, loudness).",
+  "author": { "name": "grep-meme contributors", "url": "https://github.com/cyvenus/grep-meme" },
+  "homepage": "https://github.com/cyvenus/grep-meme",
+  "repository": "https://github.com/cyvenus/grep-meme",
+  "license": "MIT",
+  "keywords": ["memes", "gif", "stickers", "sound-effects", "video-editing", "remotion", "indian-memes", "mcp"],
+  "userConfig": {
+    "klipy_api_key": {
+      "type": "string",
+      "title": "KLIPY API key (recommended, free)",
+      "description": "Unlocks GIFs, transparent stickers, short clips and static memes. Free at https://partner.klipy.com/api-keys. Leave blank to skip.",
+      "sensitive": true,
+      "required": false
+    },
+    "freesound_api_key": {
+      "type": "string",
+      "title": "Freesound API key (optional, free)",
+      "description": "Creative-Commons sound effects with clear licenses. Free at https://freesound.org/apiv2/apply. Leave blank to skip.",
+      "sensitive": true,
+      "required": false
+    },
+    "giphy_api_key": {
+      "type": "string",
+      "title": "GIPHY API key (optional)",
+      "description": "Opt-in. GIPHY's terms forbid storing their media; you are responsible for compliance. Leave blank to skip.",
+      "sensitive": true,
+      "required": false
+    },
+    "tenor_api_key": {
+      "type": "string",
+      "title": "Tenor API key (optional, legacy)",
+      "description": "Only if you already have one; Google stopped issuing new Tenor keys in Jan 2026. Leave blank to skip.",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}

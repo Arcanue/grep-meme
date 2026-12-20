@@ -1,0 +1,22 @@
+id: vadivelu-reaction
+title: Vadivelu reaction
+kind: clip
+description: Tamil comedy legend Vadivelu's expressive meme reactions (crying, shocked, getting beaten up). Use for comic suffering, self-pity or being the butt of the joke.
+tags:
+  - vadivelu
+  - tamil
+  - kollywood
+  - comedy
+  - reaction
+emotions:
+  - sad
+  - funny
+language: ta
+region: IN
+origin:
+  type: film
+source:
+  search: vadivelu reaction meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

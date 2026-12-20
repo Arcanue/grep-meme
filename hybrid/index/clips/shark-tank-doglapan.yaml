@@ -1,0 +1,23 @@
+id: shark-tank-doglapan
+title: Ye sab doglapan hai
+kind: clip
+quote: Ye sab doglapan hai
+description: Ashneer Grover calls out hypocrisy on Shark Tank India. Use to call out double standards and hypocrisy.
+tags:
+  - shark tank india
+  - ashneer grover
+  - hypocrisy
+emotions:
+  - annoyed
+  - callout
+language: hi
+region: IN
+origin:
+  type: tv
+  name: Shark Tank India
+  year: 2021
+source:
+  search: ye sab doglapan hai meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

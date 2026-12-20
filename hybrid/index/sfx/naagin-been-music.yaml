@@ -1,0 +1,20 @@
+id: naagin-been-music
+title: Naagin been music
+kind: sfx
+description: The snake-charmer "naagin" been tune. Use for sneaky/snake-like behaviour, dramatic dance, or someone being two-faced.
+tags:
+  - naagin
+  - been
+  - snake
+  - music
+emotions:
+  - sneaky
+  - dramatic
+region: IN
+origin:
+  type: music
+source:
+  search: naagin been music sound effect
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

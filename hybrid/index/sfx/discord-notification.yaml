@@ -1,0 +1,19 @@
+id: discord-notification
+title: Discord notification
+kind: sfx
+description: The Discord message ping. Use for fake-out notifications, messages arriving, or distracting the viewer.
+tags:
+  - discord
+  - notification
+  - ping
+emotions:
+  - distracting
+region: GLOBAL
+origin:
+  type: other
+  name: Discord
+source:
+  search: discord notification sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

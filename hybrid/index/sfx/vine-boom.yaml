@@ -1,0 +1,20 @@
+id: vine-boom
+title: Vine boom
+kind: sfx
+description: The deep "boom" bass hit. Use on a punchline, a dramatic stare, or emphasizing a ridiculous statement.
+tags:
+  - boom
+  - bass
+  - vine
+  - impact
+emotions:
+  - dramatic
+  - emphasis
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: vine boom sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

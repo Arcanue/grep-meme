@@ -1,0 +1,24 @@
+id: directed-by-robert-b-weide
+title: Directed by Robert B. Weide
+kind: clip
+description: The Curb Your Enthusiasm end-credits music with "Directed by Robert B. Weide". Use right after an awkward fail or cringe moment to end the scene.
+tags:
+  - curb your enthusiasm
+  - credits
+  - awkward
+  - ending
+emotions:
+  - awkward
+  - fail
+aliases:
+  - curb your enthusiasm theme
+language: en
+region: GLOBAL
+origin:
+  type: tv
+  name: Curb Your Enthusiasm
+source:
+  search: directed by robert b weide meme template
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

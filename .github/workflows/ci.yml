@@ -1,0 +1,49 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  hybrid:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: hybrid } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: hybrid/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node src/cli.ts validate
+      - uses: actions/cache@v4
+        with: { path: ~/.grep-meme-test, key: models-gte-small }
+      - run: npm test
+        env: { GREP_MEME_TEST_HOME: /home/runner/.grep-meme-test }
+      - run: npm run build
+  packs:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packs } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: packs/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        env: { GREP_MEME_SEMANTIC: '0' }
+      - run: npm run validate
+      - run: npm run build
+  new-entries-resolve:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: hybrid } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - name: Check that added/changed entries resolve
+        run: |
+          files=$(git diff --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD -- index | sed 's#^hybrid/##' | xargs -r -n1 basename | paste -sd, -)
+          if [ -n "$files" ]; then node src/cli.ts check-links --only "$files"; else echo "no index changes"; fi

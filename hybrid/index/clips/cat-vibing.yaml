@@ -1,0 +1,22 @@
+id: cat-vibing
+title: Cat vibing
+kind: clip
+description: A cat bobbing its head to music. Use for vibing, enjoying a song, or being in the zone.
+tags:
+  - cat
+  - vibing
+  - music
+  - ievan polkka
+emotions:
+  - vibing
+  - happy
+region: GLOBAL
+origin:
+  type: viral
+  year: 2020
+source:
+  search: cat vibing meme green screen
+  max_duration: 30
+  green_screen: true
+added_by: grep-meme maintainers
+added_at: 2026-12-14

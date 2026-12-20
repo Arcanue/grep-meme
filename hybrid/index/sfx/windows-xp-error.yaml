@@ -1,0 +1,21 @@
+id: windows-xp-error
+title: Windows XP error
+kind: sfx
+description: The Windows XP error "dun". Use for mistakes, bugs, wrong answers, or brain malfunctioning.
+tags:
+  - windows
+  - error
+  - computer
+  - mistake
+emotions:
+  - error
+  - fail
+region: GLOBAL
+origin:
+  type: other
+  name: Windows XP
+source:
+  search: windows xp error sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

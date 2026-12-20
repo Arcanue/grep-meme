@@ -1,0 +1,22 @@
+id: jim-halpert-camera-look
+title: Jim looks at the camera
+kind: clip
+description: Jim Halpert's deadpan glance at the camera. Use for "can you believe this?", awkward moments, or silent judgement.
+tags:
+  - the office
+  - jim halpert
+  - john krasinski
+  - deadpan
+emotions:
+  - awkward
+  - judging
+language: en
+region: GLOBAL
+origin:
+  type: tv
+  name: The Office
+source:
+  search: jim halpert looking at camera meme template
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

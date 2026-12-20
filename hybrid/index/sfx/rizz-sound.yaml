@@ -1,0 +1,19 @@
+id: rizz-sound
+title: Rizz sound
+kind: sfx
+description: The rising "rizz" sound effect. Use for smooth flirting moves, charm, or rizz-ing someone up.
+tags:
+  - rizz
+  - flirt
+  - smooth
+emotions:
+  - smooth
+  - charming
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: rizz sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

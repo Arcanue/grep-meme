@@ -1,0 +1,22 @@
+id: john-cena-intro
+title: And his name is John Cena
+kind: sfx
+quote: And his name is John Cena!
+description: John Cena's trumpets entrance. Use for a surprise entrance, unexpected appearance, or "you can't see me".
+tags:
+  - john cena
+  - wwe
+  - entrance
+  - trumpet
+emotions:
+  - surprise
+  - hype
+language: en
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: and his name is john cena sound effect
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

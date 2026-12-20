@@ -1,0 +1,19 @@
+id: crickets
+title: Crickets
+kind: sfx
+description: Crickets chirping in silence. Use after a joke that bombs, awkward silence, or no response.
+tags:
+  - crickets
+  - silence
+  - awkward
+emotions:
+  - awkward
+  - silence
+region: GLOBAL
+origin:
+  type: other
+source:
+  search: crickets awkward silence sound effect
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

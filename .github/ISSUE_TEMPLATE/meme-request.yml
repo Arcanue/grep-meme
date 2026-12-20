@@ -1,0 +1,18 @@
+name: Meme request
+description: Ask for a meme to be added to the index
+labels: [meme-request]
+body:
+  - type: input
+    id: quote
+    attributes: { label: Meme name or quote, placeholder: "Ye kya ho raha hai" }
+    validations: { required: true }
+  - type: input
+    id: origin
+    attributes: { label: Where is it from? (film / show / viral), placeholder: "Hera Pheri (2000)" }
+  - type: input
+    id: link
+    attributes: { label: Link to a short upload (optional) }
+  - type: textarea
+    id: usage
+    attributes: { label: When would an editor use it?, placeholder: "When something goes completely off the rails" }
+    validations: { required: true }

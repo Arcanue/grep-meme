@@ -1,0 +1,24 @@
+id: to-be-continued-jojo
+title: To Be Continued (Roundabout)
+kind: clip
+description: Freeze frame with the JoJo "To Be Continued" arrow and Roundabout riff. Use right before something bad happens, cliffhangers, or cut-offs.
+tags:
+  - jojo
+  - to be continued
+  - roundabout
+  - freeze frame
+  - cliffhanger
+emotions:
+  - suspense
+  - fail
+language: en
+region: GLOBAL
+origin:
+  type: anime
+  name: JoJo's Bizarre Adventure
+source:
+  search: to be continued meme green screen
+  max_duration: 20
+  green_screen: true
+added_by: grep-meme maintainers
+added_at: 2026-12-14

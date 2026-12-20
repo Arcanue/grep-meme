@@ -1,0 +1,22 @@
+id: gormint-aunty
+title: Ye gormint…
+kind: clip
+quote: Ye gormint…
+description: The viral angry aunty complaining about the government. Use for ranting about the system, rules, or bad management.
+tags:
+  - gormint
+  - aunty
+  - rant
+  - viral
+emotions:
+  - angry
+  - rant
+language: ur
+region: PK
+origin:
+  type: viral
+source:
+  search: gormint aunty meme
+  max_duration: 40
+added_by: grep-meme maintainers
+added_at: 2026-12-14

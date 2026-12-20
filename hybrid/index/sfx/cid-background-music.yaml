@@ -1,0 +1,22 @@
+id: cid-background-music
+title: CID dramatic background music
+kind: sfx
+description: The tense CID investigation background score. Use for suspense, investigating, or a dramatic reveal of the culprit.
+tags:
+  - cid
+  - bgm
+  - suspense
+  - investigation
+emotions:
+  - suspense
+  - tense
+region: IN
+origin:
+  type: tv
+  name: CID
+  year: 1998
+source:
+  search: cid background music sound effect
+  max_duration: 40
+added_by: grep-meme maintainers
+added_at: 2026-12-14

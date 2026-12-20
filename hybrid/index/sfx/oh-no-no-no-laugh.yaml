@@ -1,0 +1,21 @@
+id: oh-no-no-no-laugh
+title: Oh no, oh no, oh no no no (laugh)
+kind: sfx
+description: The "Oh No" song with laughter. Use right before a fail/accident happens in a clip.
+tags:
+  - oh no
+  - fail
+  - laugh
+  - tiktok
+emotions:
+  - fail
+  - funny
+region: GLOBAL
+origin:
+  type: music
+  name: Oh No — Kreepa
+source:
+  search: oh no oh no oh no no no song sound effect
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

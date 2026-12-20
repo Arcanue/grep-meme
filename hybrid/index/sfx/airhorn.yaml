@@ -1,0 +1,19 @@
+id: airhorn
+title: MLG air horn
+kind: sfx
+description: The MLG air horn blast. Use for hype moments, epic wins, or over-the-top celebrations.
+tags:
+  - air horn
+  - mlg
+  - hype
+emotions:
+  - hype
+  - celebration
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: mlg air horn sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

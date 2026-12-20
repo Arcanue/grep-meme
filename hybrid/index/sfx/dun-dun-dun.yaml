@@ -1,0 +1,19 @@
+id: dun-dun-dun
+title: Dun dun duuun
+kind: sfx
+description: The classic dramatic three-note sting. Use for shocking reveals or ominous moments.
+tags:
+  - dramatic
+  - sting
+  - reveal
+emotions:
+  - dramatic
+  - shocked
+region: GLOBAL
+origin:
+  type: other
+source:
+  search: dun dun dun dramatic sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

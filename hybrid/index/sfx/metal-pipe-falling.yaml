@@ -1,0 +1,19 @@
+id: metal-pipe-falling
+title: Metal pipe falling
+kind: sfx
+description: The absurdly loud clanging metal pipe. Use for sudden chaos, something falling, or a loud interruption.
+tags:
+  - metal pipe
+  - clang
+  - loud
+emotions:
+  - chaotic
+  - loud
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: metal pipe falling sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

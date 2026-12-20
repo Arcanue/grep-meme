@@ -1,0 +1,22 @@
+id: leonardo-dicaprio-cheers
+title: Leonardo DiCaprio cheers
+kind: clip
+description: Gatsby raising a champagne glass. Use for toasting, congratulations, or celebrating a win.
+tags:
+  - leonardo dicaprio
+  - great gatsby
+  - cheers
+  - toast
+emotions:
+  - celebration
+  - smug
+region: GLOBAL
+origin:
+  type: film
+  name: The Great Gatsby
+  year: 2013
+source:
+  search: leonardo dicaprio cheers meme template
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

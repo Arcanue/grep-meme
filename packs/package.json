@@ -1,0 +1,72 @@
+{
+  "name": "grep-meme-packs",
+  "version": "0.1.0",
+  "description": "Self-hosted, offline meme media packs for coding agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian packs). Local MCP server + Claude Code plugin + pack builder.",
+  "type": "module",
+  "bin": {
+    "grep-meme-packs": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "registry",
+    "schema",
+    "README.md",
+    "PACK_FORMAT.md",
+    "TAKEDOWN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "node src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "starter": "node scripts/make-starter.ts",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "schemas": "node scripts/schemas.ts",
+    "validate": "node src/cli.ts validate starter/pack",
+    "import:sfx": "node scripts/import/fsd50k.ts",
+    "import:emoji": "node scripts/import/noto-emoji.ts",
+    "import:phrases": "node scripts/import/phrase-stickers.ts",
+    "import:templates-local": "node scripts/import/imgflip.ts",
+    "import:classics-local": "node scripts/import/hybrid-index.ts"
+  },
+  "keywords": [
+    "mcp",
+    "memes",
+    "media-packs",
+    "reaction-clips",
+    "gif",
+    "stickers",
+    "sound-effects",
+    "video-editing",
+    "remotion",
+    "hyperframes",
+    "claude-code",
+    "indian-memes",
+    "huggingface"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cyvenus/grep-meme.git",
+    "directory": "packs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "minisearch": "^7.2.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "@huggingface/hub": "^2.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,20 @@
+id: among-us-sus
+title: Among Us — sus / emergency meeting
+kind: sfx
+description: Among Us emergency meeting/role reveal sound. Use when something or someone is suspicious ("sus").
+tags:
+  - among us
+  - sus
+  - impostor
+  - game
+emotions:
+  - suspicious
+region: GLOBAL
+origin:
+  type: game
+  name: Among Us
+source:
+  search: among us sus sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

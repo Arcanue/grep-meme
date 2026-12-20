@@ -1,0 +1,19 @@
+id: taco-bell-bong
+title: Taco Bell bong
+kind: sfx
+description: The Taco Bell "bong" chime used for dramatic emphasis. Use on a dramatic realisation or ridiculous statement.
+tags:
+  - taco bell
+  - bong
+  - dramatic
+emotions:
+  - dramatic
+  - emphasis
+region: GLOBAL
+origin:
+  type: ad
+source:
+  search: taco bell bong sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

@@ -1,0 +1,23 @@
+id: fbi-open-up
+title: FBI, open up!
+kind: clip
+quote: FBI, open up!
+description: FBI agents breaking down the door. Use when someone posts something suspicious, sus searches, or "you're going to jail".
+tags:
+  - fbi
+  - door
+  - police
+  - sus
+emotions:
+  - busted
+  - sus
+language: en
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: fbi open up meme green screen
+  max_duration: 20
+  green_screen: true
+added_by: grep-meme maintainers
+added_at: 2026-12-14

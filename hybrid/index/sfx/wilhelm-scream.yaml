@@ -1,0 +1,20 @@
+id: wilhelm-scream
+title: Wilhelm scream
+kind: sfx
+description: The classic stock movie scream. Use for someone falling, comic pain, or ragdoll moments.
+tags:
+  - scream
+  - wilhelm
+  - movie
+  - falling
+emotions:
+  - pain
+  - funny
+region: GLOBAL
+origin:
+  type: film
+source:
+  search: wilhelm scream sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

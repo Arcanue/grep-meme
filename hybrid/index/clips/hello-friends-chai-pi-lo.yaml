@@ -1,0 +1,23 @@
+id: hello-friends-chai-pi-lo
+title: Hello friends, chai pi lo
+kind: clip
+quote: Hello friends, chai pi lo
+description: Somvati Mahawar's viral greeting inviting everyone for tea. Use for intros, welcoming viewers, or a wholesome break.
+tags:
+  - chai
+  - greeting
+  - intro
+  - viral
+  - somvati mahawar
+emotions:
+  - wholesome
+  - welcoming
+language: hi
+region: IN
+origin:
+  type: viral
+source:
+  search: hello friends chai pi lo meme
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

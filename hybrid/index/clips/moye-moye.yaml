@@ -1,0 +1,24 @@
+id: moye-moye
+title: Moye moye
+kind: clip
+quote: Moye moye
+description: The viral sad-song "moye moye" (from Teya Dora's Serbian song "Džanum"). Use for failures, plans collapsing, or ironic sadness.
+tags:
+  - moye moye
+  - sad
+  - fail
+  - viral
+  - song
+emotions:
+  - sad
+  - fail
+region: IN
+origin:
+  type: music
+  name: Džanum — Teya Dora
+  year: 2023
+source:
+  search: moye moye meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

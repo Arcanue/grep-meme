@@ -1,0 +1,22 @@
+id: crab-rave
+title: Crab rave
+kind: clip
+description: Dancing crabs to Noisestorm's Crab Rave. Use for celebrating someone's downfall ("X is gone") or chaotic victory.
+tags:
+  - crab rave
+  - noisestorm
+  - celebration
+  - dance
+emotions:
+  - celebration
+  - victory
+region: GLOBAL
+origin:
+  type: music
+  name: Crab Rave — Noisestorm
+  year: 2018
+source:
+  search: crab rave meme short
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

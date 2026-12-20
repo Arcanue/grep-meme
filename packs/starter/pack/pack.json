@@ -1,0 +1,1402 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/schema/pack.schema.json",
+  "format": 1,
+  "name": "starter",
+  "version": "1.0.0",
+  "title": "grep-meme starter pack",
+  "description": "Small, fully original test pack: synthesized meme sound effects, text-based reaction clips, GIFs, transparent stickers and meme templates, with English and Hindi/Hinglish items. Made from scratch for grep-meme (no third-party footage), released as CC0.",
+  "license": "CC0-1.0",
+  "rights": "original",
+  "attribution": "Original synthetic media made for grep-meme (CC0, no credit required).",
+  "authors": [
+    {
+      "name": "grep-meme contributors",
+      "url": "https://github.com/cyvenus/grep-meme"
+    }
+  ],
+  "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "regions": [
+    "GLOBAL",
+    "IN"
+  ],
+  "nsfw": false,
+  "created": "2026-12-14",
+  "items": [
+    {
+      "id": "arre-bhai-dhol",
+      "title": "Arre bhai! (dhol)",
+      "kind": "clip",
+      "quote": "अरे भाई!",
+      "description": "\"अरे भाई!\" (arre bhai, \"oh brother!\") pulsing to a dhol beat. Use for disbelief, a friend doing something wild, or hype.",
+      "tags": [
+        "arre bhai",
+        "bhai",
+        "disbelief",
+        "hype",
+        "desi",
+        "hinglish"
+      ],
+      "emotions": [
+        "shocked",
+        "hype",
+        "funny"
+      ],
+      "aliases": [
+        "arre bhai",
+        "are bhai"
+      ],
+      "language": "hi",
+      "region": "IN",
+      "duration": 2.3,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/arre-bhai-dhol.mp4",
+          "format": "mp4",
+          "bytes": 215405,
+          "sha256": "fcad1da64efd59964e2176d64b6c686d9d264d41be162c0f6019c45c9e8291b7",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/arre-bhai-dhol.jpg",
+        "sha256": "56081e0ed9999fb82d32a0eeaeceed33b401a267634b1a4dd300297ff37e574c",
+        "bytes": 4648
+      },
+      "featured": 2,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "arre-bhai-sticker",
+      "title": "Arre bhai! sticker",
+      "kind": "sticker",
+      "quote": "अरे भाई!",
+      "description": "Transparent pulsing yellow \"अरे भाई!\" text sticker. Overlay it on reactions to friends' antics.",
+      "tags": [
+        "arre bhai",
+        "sticker",
+        "hinglish",
+        "text",
+        "overlay"
+      ],
+      "emotions": [
+        "shocked",
+        "funny"
+      ],
+      "aliases": [
+        "arre bhai"
+      ],
+      "language": "hi",
+      "region": "IN",
+      "duration": 2,
+      "width": 512,
+      "height": 512,
+      "fps": 30,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/arre-bhai-sticker.webm",
+          "format": "webm",
+          "bytes": 84894,
+          "sha256": "8e863a6b7a7844350e5ede97f1a425f5d6319a6ab41c9b7279b848d25b8d92a1",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/arre-bhai-sticker.png",
+        "sha256": "fc6ef5329e950bc3000b1b98f8626118de8cc42521bc3c9e78f5bbee0f922bfb",
+        "bytes": 21441
+      },
+      "featured": 1,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "awkward-silence-crickets",
+      "title": "Awkward silence (*crickets*)",
+      "kind": "clip",
+      "quote": "*crickets*",
+      "description": "Dark screen reading \"*crickets*\" with cricket chirps. Use after a joke flops, a question gets no answer, or for dead silence.",
+      "tags": [
+        "awkward",
+        "silence",
+        "crickets",
+        "no response",
+        "cringe"
+      ],
+      "emotions": [
+        "awkward",
+        "cringe"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 4.4,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/awkward-silence-crickets.mp4",
+          "format": "mp4",
+          "bytes": 196195,
+          "sha256": "eaba1ea1bf8f41610c99a9367fab239f88f0b0c4eaf0715811a307704a345e53",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/awkward-silence-crickets.jpg",
+        "sha256": "6957dcd1a3d3c7eabc03a294abf016dc2578bc492b8349ce8f3ce881b9c97c67",
+        "bytes": 2345
+      },
+      "featured": 2,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "ba-dum-tss",
+      "title": "Ba dum tss",
+      "kind": "sfx",
+      "description": "Drum rimshot after a bad joke or a pun. Use right after the punchline of a dad joke.",
+      "tags": [
+        "rimshot",
+        "drum",
+        "joke",
+        "pun",
+        "comedy"
+      ],
+      "emotions": [
+        "funny",
+        "cringe"
+      ],
+      "aliases": [
+        "rimshot",
+        "badum tss"
+      ],
+      "region": "GLOBAL",
+      "duration": 1.6,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/ba-dum-tss.mp3",
+          "format": "mp3",
+          "bytes": 19101,
+          "sha256": "62b1c48d68713caa5ce77ac9cb2383393fa8c6975db9a2cbbf207cd77ed07d10",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/ba-dum-tss.png",
+        "sha256": "0c4a80f49d9d658711ffca831e7dcac0f326249419a405ddbe698b07e96be59b",
+        "bytes": 942
+      },
+      "featured": 3,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "bass-boom",
+      "title": "Bass boom",
+      "kind": "sfx",
+      "description": "Deep, pitch-dropping sub boom. Drop it on the punchline, a hard cut or a reveal to make the moment land.",
+      "tags": [
+        "boom",
+        "impact",
+        "punchline",
+        "bass",
+        "drop",
+        "hit"
+      ],
+      "emotions": [
+        "dramatic",
+        "funny"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.8,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/bass-boom.mp3",
+          "format": "mp3",
+          "bytes": 8863,
+          "sha256": "9cda479ca111917c6857fd9ba7a9ebf33c09194f90265a33a4e9c51186dcbd21",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/bass-boom.png",
+        "sha256": "afd0825d5d98ba7e79828bf89e575bf32aa0cfe9d5ec32ac6383b3cffaa4f2a1",
+        "bytes": 953
+      },
+      "featured": 1,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "bass-boom-impact",
+      "title": "BOOM impact",
+      "kind": "clip",
+      "quote": "BOOM",
+      "description": "Red \"BOOM\" text shakes on black with a bass boom. Use as a hard-hitting punchline card or a mic-drop moment.",
+      "tags": [
+        "boom",
+        "impact",
+        "mic drop",
+        "punchline",
+        "hit"
+      ],
+      "emotions": [
+        "dramatic",
+        "hype"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.8,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/bass-boom-impact.mp4",
+          "format": "mp4",
+          "bytes": 62113,
+          "sha256": "3f42a063f923999d95bf392ee301a1ffa3ef58ef564a5dc5af6e0d31e4ce0dc5",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/bass-boom-impact.jpg",
+        "sha256": "e493595ebf0e8ee567b74950792946bf1563c8d418a16f78412b9c9d8202509d",
+        "bytes": 4895
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "bhai-ye-kya-tha-card",
+      "title": "Bhai ye kya tha? card",
+      "kind": "image",
+      "quote": "भाई ये क्या था?",
+      "description": "Black text card \"भाई ये क्या था?\" (bro, what was that?). Cut to it right after something baffling.",
+      "tags": [
+        "bhai ye kya tha",
+        "text card",
+        "confused",
+        "hinglish"
+      ],
+      "emotions": [
+        "confused",
+        "shocked"
+      ],
+      "aliases": [
+        "bhai ye kya tha",
+        "bro what was that"
+      ],
+      "language": "hi",
+      "region": "IN",
+      "width": 1080,
+      "height": 1080,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/images/bhai-ye-kya-tha-card.png",
+          "format": "png",
+          "bytes": 21174,
+          "sha256": "548ec7f4cd1e084751323729a5a6d80b63787000bab723d71301f95a047dfaf6",
+          "role": "main",
+          "width": 1080,
+          "height": 1080
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/bhai-ye-kya-tha-card.jpg",
+        "sha256": "05d3da364f4fd356556fb50e982b61ee277e665b1184c6d4f58e203ff4148cdc",
+        "bytes": 4436
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "brain-exe-stopped-working",
+      "title": "brain.exe has stopped working",
+      "kind": "clip",
+      "quote": "brain.exe has stopped working",
+      "description": "Fake error dialog \"brain.exe has stopped working\" pops up with a buzzer. Use for confusion, overload, blanking out or a dumb mistake.",
+      "tags": [
+        "brain exe",
+        "error",
+        "confused",
+        "blank",
+        "overload",
+        "computer"
+      ],
+      "emotions": [
+        "confused",
+        "overwhelmed",
+        "funny"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 2.4,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/brain-exe-stopped-working.mp4",
+          "format": "mp4",
+          "bytes": 79786,
+          "sha256": "292305973d0b1b8d3af0fc44f75dd3a4a65c4c36180baf27207debfc84aaef63",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/brain-exe-stopped-working.jpg",
+        "sha256": "f61fe9dbc2225d0fe37fa5998ee7c87e0af1602e6b2ad35b390a8273b85e7ec2",
+        "bytes": 4768
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "bruh-sticker",
+      "title": "BRUH sticker",
+      "kind": "sticker",
+      "quote": "BRUH",
+      "description": "Transparent shaking \"BRUH\" text sticker. Overlay it on disappointing or unbelievable moments.",
+      "tags": [
+        "bruh",
+        "sticker",
+        "text",
+        "overlay",
+        "disbelief"
+      ],
+      "emotions": [
+        "disappointed",
+        "unimpressed"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.5,
+      "width": 512,
+      "height": 512,
+      "fps": 30,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/bruh-sticker.webm",
+          "format": "webm",
+          "bytes": 9380,
+          "sha256": "2d78fbe1301be3f7972d9075ec811794ee3e666258a9215a0a47dc2f1574926b",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/bruh-sticker.png",
+        "sha256": "554e9ae08b507aadbad069b75a72a9f12bd22a322cfd8694ddb69168a4fda972",
+        "bytes": 10139
+      },
+      "featured": 2,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "caption-top-bottom-template",
+      "title": "Top/bottom caption template",
+      "kind": "image",
+      "quote": "when the code works on the first try / but nobody saw it",
+      "description": "4:5 image template with top and bottom captions around an empty reaction slot. Replace the text or drop a reaction in the middle.",
+      "tags": [
+        "template",
+        "caption",
+        "coding",
+        "developer",
+        "reaction slot"
+      ],
+      "emotions": [
+        "proud",
+        "sad"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "width": 1080,
+      "height": 1350,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/images/caption-top-bottom-template.jpg",
+          "format": "jpg",
+          "bytes": 64625,
+          "sha256": "14b61e35efee5ff64ba87baa922bdc41bd7ba7de9a53530ce88e6b5685629bb8",
+          "role": "main",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/caption-top-bottom-template.jpg",
+        "sha256": "49db71c0027dd2ec941521ff4158a55e7f1bee6a41efe53f69ad8abd68445fe5",
+        "bytes": 9222
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "cartoon-boing",
+      "title": "Cartoon boing",
+      "kind": "sfx",
+      "description": "Springy cartoon boing. Use for bounces, silly falls, something popping up, or a goofy reaction.",
+      "tags": [
+        "boing",
+        "spring",
+        "cartoon",
+        "bounce",
+        "silly"
+      ],
+      "emotions": [
+        "goofy",
+        "playful"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.3,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/cartoon-boing.mp3",
+          "format": "mp3",
+          "bytes": 6573,
+          "sha256": "29948af704652e68d38d56364bea0e545fa21a4428b76a7bbd6467dcdebf8725",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/cartoon-boing.png",
+        "sha256": "9a582a27ca627c685641bd496e89a75220bd8644db890ce17dfb89a5d950efac",
+        "bytes": 979
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "crickets",
+      "title": "Crickets (awkward silence)",
+      "kind": "sfx",
+      "description": "Cricket chirps for awkward silence, a joke that didn't land, nobody answering, or an empty room.",
+      "tags": [
+        "crickets",
+        "silence",
+        "awkward",
+        "no response"
+      ],
+      "emotions": [
+        "awkward",
+        "cringe"
+      ],
+      "aliases": [
+        "awkward silence",
+        "silence"
+      ],
+      "region": "GLOBAL",
+      "duration": 4.4,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/crickets.mp3",
+          "format": "mp3",
+          "bytes": 51356,
+          "sha256": "82a2ffcb8b3a479b621f4692e448f336996d040db9f55cacd873d77f91f3cfd7",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/crickets.png",
+        "sha256": "ac993df55fffa0d1e7a688e1ac7f99e225a4a75444644efaf31b7e671bdfbebb",
+        "bytes": 851
+      },
+      "featured": 2,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "dhol-beat-drop",
+      "title": "Dhol beat drop",
+      "kind": "sfx",
+      "description": "Punchy dhol-style groove (synthesized). Use for desi hype moments, celebrations, entries and \"shaadi\" energy.",
+      "tags": [
+        "dhol",
+        "desi",
+        "beat",
+        "celebration",
+        "hype",
+        "bhangra"
+      ],
+      "emotions": [
+        "hype",
+        "happy"
+      ],
+      "aliases": [],
+      "language": "hi",
+      "region": "IN",
+      "duration": 2.3,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/dhol-beat-drop.mp3",
+          "format": "mp3",
+          "bytes": 18307,
+          "sha256": "38d8ce2c145c7b502ef9ad828130acf48453a4db6011734bd8945970f7d3d073",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/dhol-beat-drop.png",
+        "sha256": "bec8b0b36ff751ac290b7fe74ac6c47c70b13b4a39251c50cc12b1d143be3263",
+        "bytes": 1336
+      },
+      "featured": 2,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "ding-correct",
+      "title": "Ding (correct!)",
+      "kind": "sfx",
+      "description": "Bright bell ding for a correct answer, a good idea, a checkmark or \"level up\" moments.",
+      "tags": [
+        "ding",
+        "bell",
+        "correct",
+        "success",
+        "notification",
+        "idea"
+      ],
+      "emotions": [
+        "happy",
+        "satisfied"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.6,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/ding-correct.mp3",
+          "format": "mp3",
+          "bytes": 11383,
+          "sha256": "a57b0ff7d57c2efd5437ea12185fc3869aa14c87d78486b91a04153684d3bf42",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/ding-correct.png",
+        "sha256": "9d63e2e05adb10ca6aa7d38cbbd2bf1fdb5297f2e25f21c51f7ca2ef4d4398a8",
+        "bytes": 635
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "dramatic-sting",
+      "title": "Dramatic sting (dun dun dunnn)",
+      "kind": "sfx",
+      "description": "Three low orchestral-style hits with echo for a dramatic reveal, plot twist or suspicious discovery.",
+      "tags": [
+        "dramatic",
+        "reveal",
+        "plot twist",
+        "suspense",
+        "sting"
+      ],
+      "emotions": [
+        "dramatic",
+        "suspicious",
+        "shocked"
+      ],
+      "aliases": [
+        "dun dun dun"
+      ],
+      "region": "GLOBAL",
+      "duration": 3.32,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/dramatic-sting.mp3",
+          "format": "mp3",
+          "bytes": 16591,
+          "sha256": "979859f4be258ad3bdd3ed2cfe4eaa8183ce7dcc5ebf01881a5ba7b7526c50f8",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/dramatic-sting.png",
+        "sha256": "143d89811c31148ce8a7f58c173a66b0d53b06061f6d643fdeb13c2162583cc8",
+        "bytes": 1087
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "expectation-vs-reality-template",
+      "title": "Expectation vs reality template",
+      "kind": "image",
+      "description": "Blank two-panel \"EXPECTATION / REALITY\" template (1080x1080). Put the ideal on the left and the sad truth on the right.",
+      "tags": [
+        "expectation vs reality",
+        "template",
+        "two panel",
+        "comparison"
+      ],
+      "emotions": [
+        "funny",
+        "disappointed"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "width": 1080,
+      "height": 1080,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/images/expectation-vs-reality-template.jpg",
+          "format": "jpg",
+          "bytes": 58267,
+          "sha256": "d9d3183f751ebd9a2dcae1338b15c5eca40ef72704b8efafd2cb18b239b868b1",
+          "role": "main",
+          "width": 1080,
+          "height": 1080
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/expectation-vs-reality-template.jpg",
+        "sha256": "5895def133aab483a248e977ec9771f8f31722d356970cae958299f575dbab7b",
+        "bytes": 7924
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "facepalm-bhai-please",
+      "title": "*facepalm* bhai please",
+      "kind": "gif",
+      "quote": "*facepalm* bhai please",
+      "description": "Text card \"*facepalm* bhai please\" gently pulsing. Use when a friend says something dumb or for second-hand embarrassment.",
+      "tags": [
+        "facepalm",
+        "bhai",
+        "please",
+        "cringe",
+        "hinglish"
+      ],
+      "emotions": [
+        "embarrassed",
+        "annoyed"
+      ],
+      "aliases": [],
+      "language": "hi",
+      "region": "IN",
+      "duration": 1.6,
+      "width": 480,
+      "height": 320,
+      "fps": 16.67,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/gifs/facepalm-bhai-please.gif",
+          "format": "gif",
+          "bytes": 373961,
+          "sha256": "bf2ad07016f0158e3721a4fb9a92a54a1e9ebda22402f659eda8a279d9c11838",
+          "role": "main",
+          "width": 480,
+          "height": 320
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/facepalm-bhai-please.jpg",
+        "sha256": "1843b7b6b6733ff5e536f598feb97648a8b8b740fdb2252e9900c7cedbd29404",
+        "bytes": 8061
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "fail-descend",
+      "title": "Fail (descending notes)",
+      "kind": "sfx",
+      "description": "Four sad descending notes, the classic musical \"you failed\" beat for a flop, a letdown or an anticlimax.",
+      "tags": [
+        "fail",
+        "sad",
+        "letdown",
+        "flop",
+        "descending",
+        "trombone"
+      ],
+      "emotions": [
+        "sad",
+        "disappointed",
+        "funny"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 2.4,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/fail-descend.mp3",
+          "format": "mp3",
+          "bytes": 40675,
+          "sha256": "ea5b36f7f5b8f85c8034ca0bec74dd3a097b48edce1504d2404f1b5c8e5947ad",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/fail-descend.png",
+        "sha256": "920f7c0309bd0d415a17e9c830ba650439228d96d20176af48632cc0d1215b14",
+        "bytes": 888
+      },
+      "featured": 4,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "hmm-thinking-dots",
+      "title": "Hmm... (thinking)",
+      "kind": "gif",
+      "quote": "hmm...",
+      "description": "\"hmm...\" with dots appearing one by one. Use while someone is thinking, being skeptical, or considering a bad idea.",
+      "tags": [
+        "hmm",
+        "thinking",
+        "skeptical",
+        "pondering"
+      ],
+      "emotions": [
+        "thoughtful",
+        "skeptical"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 2,
+      "width": 480,
+      "height": 320,
+      "fps": 16.67,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/gifs/hmm-thinking-dots.gif",
+          "format": "gif",
+          "bytes": 13383,
+          "sha256": "fd3a9e176bfa92a3e881d17854ff9076fc2c9ad65e9544c9c5a265bf9cabd782",
+          "role": "main",
+          "width": 480,
+          "height": 320
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/hmm-thinking-dots.jpg",
+        "sha256": "26ef6dffed4e21471b2892ea3ada8ebb6e6176027906840687e3e075a3e9c2e5",
+        "bytes": 3070
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "jugaad-certified-badge",
+      "title": "Jugaad certified badge",
+      "kind": "sticker",
+      "quote": "जुगाड़ CERTIFIED",
+      "description": "Orange round \"जुगाड़ CERTIFIED\" badge sticker with transparency. Slap it on hacky fixes and duct-tape solutions.",
+      "tags": [
+        "jugaad",
+        "badge",
+        "certified",
+        "hack",
+        "sticker",
+        "desi"
+      ],
+      "emotions": [
+        "proud",
+        "funny"
+      ],
+      "aliases": [],
+      "language": "hi",
+      "region": "IN",
+      "width": 512,
+      "height": 512,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/jugaad-certified-badge.png",
+          "format": "png",
+          "bytes": 40262,
+          "sha256": "d437cb3feea1a6a5cbe00d1b34cc7856f1b11817697b00d6c0a93f1da0c25c8f",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/jugaad-certified-badge.png",
+        "sha256": "b6db789c389e53da6a8f529f7ddb916eacaca626a1192e21202855e0b6624ea3",
+        "bytes": 34023
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "jugaad-safal",
+      "title": "Jugaad safal! (hack worked)",
+      "kind": "clip",
+      "quote": "जुगाड़ सफल!",
+      "description": "Hindi title \"जुगाड़ सफल!\" (the hack worked!) pops up with a ding. Use when a hacky workaround or desi fix actually works.",
+      "tags": [
+        "jugaad",
+        "hack",
+        "workaround",
+        "success",
+        "desi",
+        "hinglish"
+      ],
+      "emotions": [
+        "proud",
+        "happy",
+        "funny"
+      ],
+      "aliases": [
+        "jugaad successful",
+        "jugaad worked"
+      ],
+      "language": "hi",
+      "region": "IN",
+      "duration": 2.2,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/jugaad-safal.mp4",
+          "format": "mp4",
+          "bytes": 127441,
+          "sha256": "c24491a49ebeee7ad6e0b6fcf1be76f8a365fccdf67158b2c8c8a122879d0b08",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/jugaad-safal.jpg",
+        "sha256": "0c114426c012d3cbf2d4e6fcb83e5b8b2b912c2d4531aee4a3a0e389531d5fba",
+        "bytes": 6068
+      },
+      "featured": 1,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "kya-baat-hai-sticker",
+      "title": "Kya baat hai! sticker",
+      "kind": "sticker",
+      "quote": "क्या बात है!",
+      "description": "Transparent \"क्या बात है!\" (what a thing! / bravo) sticker for praising something brilliant.",
+      "tags": [
+        "kya baat hai",
+        "wah",
+        "praise",
+        "sticker",
+        "hinglish"
+      ],
+      "emotions": [
+        "impressed",
+        "happy"
+      ],
+      "aliases": [
+        "kya baat hai",
+        "wah"
+      ],
+      "language": "hi",
+      "region": "IN",
+      "width": 512,
+      "height": 512,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/kya-baat-hai-sticker.png",
+          "format": "png",
+          "bytes": 18218,
+          "sha256": "63a77e3f8653cac315a71c432cb85342ffd8601b43de6f9780bec61ae61ea998",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/kya-baat-hai-sticker.png",
+        "sha256": "5d799e0e3ccc918a70a7bcad0f1ea31ea567095fae30a43d3a091fdb75f8421e",
+        "bytes": 15516
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "loading-forever",
+      "title": "Loading forever",
+      "kind": "gif",
+      "quote": "loading… since 2019",
+      "description": "Spinner that never finishes (\"loading… since 2019\"). Use for waiting, slow responses, buffering or a slow brain.",
+      "tags": [
+        "loading",
+        "waiting",
+        "slow",
+        "buffering",
+        "spinner"
+      ],
+      "emotions": [
+        "bored",
+        "impatient"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 2,
+      "width": 480,
+      "height": 320,
+      "fps": 16.67,
+      "has_audio": false,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/gifs/loading-forever.gif",
+          "format": "gif",
+          "bytes": 87854,
+          "sha256": "17f0ec7cff52655aa815bae7b9c43871389eebdd79e3a477d19619275fc82f98",
+          "role": "main",
+          "width": 480,
+          "height": 320
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/loading-forever.jpg",
+        "sha256": "46d6214ade5bb5d88ab083e9276cb5eea5edb4bcc951da249fd428d35c0ae8e4",
+        "bytes": 4577
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "ok-stamp-sticker",
+      "title": "OK! stamp sticker",
+      "kind": "sticker",
+      "quote": "OK!",
+      "description": "Green rubber-stamp \"OK!\" with transparency. Use to approve, sign off or mark something as done.",
+      "tags": [
+        "ok",
+        "approved",
+        "stamp",
+        "done",
+        "sticker"
+      ],
+      "emotions": [
+        "satisfied"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "width": 512,
+      "height": 512,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/ok-stamp-sticker.png",
+          "format": "png",
+          "bytes": 25218,
+          "sha256": "7e839b9fb19823169b2134db341f8df2ab0c2f64a270c88277a6a896aa814426",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/ok-stamp-sticker.png",
+        "sha256": "5c63971ee0c602e549cb28da66a2e37f10d4754f3e06ca2fd4c44013fb9572a5",
+        "bytes": 23946
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "plot-twist-scratch",
+      "title": "Plot twist (record scratch)",
+      "kind": "clip",
+      "quote": "PLOT TWIST",
+      "description": "Shaking yellow \"PLOT TWIST\" title with a record scratch. Use when the story suddenly flips or an unexpected turn happens.",
+      "tags": [
+        "plot twist",
+        "twist",
+        "surprise",
+        "record scratch",
+        "reveal"
+      ],
+      "emotions": [
+        "surprised",
+        "dramatic"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 2,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/plot-twist-scratch.mp4",
+          "format": "mp4",
+          "bytes": 57735,
+          "sha256": "304fe1e6395b54c632a0bb349692f81e8900fbabb495a5af0c3c753479aa0712",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/plot-twist-scratch.jpg",
+        "sha256": "f054030835116683993d84a9ad20ee55b95a31136bba70478dc996d26154aaf1",
+        "bytes": 5245
+      },
+      "featured": 3,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "record-scratch",
+      "title": "Record scratch",
+      "kind": "sfx",
+      "description": "Vinyl scratch / rewind. Use for \"wait, rewind\", freeze-frame intros (\"yep, that's me\") and abrupt stops.",
+      "tags": [
+        "record scratch",
+        "rewind",
+        "stop",
+        "freeze frame",
+        "vinyl"
+      ],
+      "emotions": [
+        "surprised"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 0.8,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/record-scratch.mp3",
+          "format": "mp3",
+          "bytes": 12818,
+          "sha256": "9e6e7e06068dc772b8914ebc6d21c2191fdbad06b137e612efc5d1e45c36c145",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/record-scratch.png",
+        "sha256": "a438eaef8d3445a7226159d0ffacbd4c860aa6129dbc97d21666141077e350d7",
+        "bytes": 1256
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "sheesh-sticker",
+      "title": "SHEESH sticker",
+      "kind": "sticker",
+      "quote": "SHEESH",
+      "description": "Transparent \"SHEESH\" text sticker that spins in. Overlay it on something impressive, a flex or a hot take.",
+      "tags": [
+        "sheesh",
+        "sticker",
+        "flex",
+        "impressive",
+        "overlay"
+      ],
+      "emotions": [
+        "impressed",
+        "hype"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.8,
+      "width": 512,
+      "height": 512,
+      "fps": 30,
+      "has_audio": false,
+      "has_alpha": true,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/stickers/sheesh-sticker.webm",
+          "format": "webm",
+          "bytes": 121132,
+          "sha256": "3b67569225c2aab1ac6c2109c9eeff92e9ab1d8655eb913b9167ced69619f4b3",
+          "role": "main",
+          "width": 512,
+          "height": 512,
+          "has_alpha": true
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/sheesh-sticker.png",
+        "sha256": "b4f41b829347be964b164a1a70ee14968ef80473318f7f1032b90f1faa16539a",
+        "bytes": 38847
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "wait-what-dramatic-zoom",
+      "title": "Wait... what? (dramatic zoom)",
+      "kind": "clip",
+      "quote": "Wait... what?",
+      "description": "Slow dramatic zoom into \"WAIT… WHAT?\" with a dun-dun-dunnn sting. Use when something makes no sense or a shocking detail appears.",
+      "tags": [
+        "wait what",
+        "confused",
+        "dramatic zoom",
+        "shock",
+        "reveal"
+      ],
+      "emotions": [
+        "confused",
+        "shocked",
+        "dramatic"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 3.2,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/clips/wait-what-dramatic-zoom.mp4",
+          "format": "mp4",
+          "bytes": 286660,
+          "sha256": "4e0e7db2af0196764983ecc0205d369d4fe3a530d81d8b8b9bafbe72ec007194",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/wait-what-dramatic-zoom.jpg",
+        "sha256": "94de708cf082c6ebd8e981cf6a539225c4593699dd681f0282c10346a82db971",
+        "bytes": 5295
+      },
+      "featured": 1,
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "whoosh-transition",
+      "title": "Whoosh transition",
+      "kind": "sfx",
+      "description": "Short airy whoosh for swipes, zooms, text flying in and scene transitions.",
+      "tags": [
+        "whoosh",
+        "swoosh",
+        "transition",
+        "swipe",
+        "zoom"
+      ],
+      "emotions": [
+        "energetic"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 0.94,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/whoosh-transition.mp3",
+          "format": "mp3",
+          "bytes": 13182,
+          "sha256": "b7b65cb64e2592f9293e05a15eb2cd5af896b2d8c9c263fead0577b6a4e8b31d",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/whoosh-transition.png",
+        "sha256": "2f37a75f5341569a5b634af8dcc7f2b512dd085dbcf1d07d6239e5563c80e464",
+        "bytes": 767
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "wow-pop-greenscreen",
+      "title": "WOW! pop (green screen)",
+      "kind": "clip",
+      "quote": "WOW!",
+      "description": "Big \"WOW!\" pops in with a boing on a green screen. Key it out (prepare_clip chroma_key auto) and overlay it on an amazing moment.",
+      "tags": [
+        "wow",
+        "amazed",
+        "green screen",
+        "overlay",
+        "pop"
+      ],
+      "emotions": [
+        "amazed",
+        "excited"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 1.6,
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": true,
+      "files": [
+        {
+          "path": "media/clips/wow-pop-greenscreen.mp4",
+          "format": "mp4",
+          "bytes": 82524,
+          "sha256": "1d19212ddf85abeb31dabe82aebe22ef3648c3c43be4973afe13b6b94f30e4da",
+          "role": "main",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/wow-pop-greenscreen.jpg",
+        "sha256": "f056ad0668be0ebdb655cadb025afbd9f0c897ec23e45f14c6b60edefe028fe4",
+        "bytes": 4327
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    },
+    {
+      "id": "wrong-buzzer",
+      "title": "Wrong answer buzzer",
+      "kind": "sfx",
+      "description": "Harsh buzzer for wrong answers, fails, rejected ideas and \"nope\" moments.",
+      "tags": [
+        "buzzer",
+        "wrong",
+        "fail",
+        "error",
+        "nope",
+        "quiz"
+      ],
+      "emotions": [
+        "disappointed",
+        "funny"
+      ],
+      "aliases": [],
+      "region": "GLOBAL",
+      "duration": 0.85,
+      "has_audio": true,
+      "has_alpha": false,
+      "green_screen": false,
+      "files": [
+        {
+          "path": "media/sfx/wrong-buzzer.mp3",
+          "format": "mp3",
+          "bytes": 18357,
+          "sha256": "89142020360166129c024bfc2a512d91c2b35575f56c89324a5dd106eded48af",
+          "role": "main"
+        }
+      ],
+      "thumb": {
+        "path": "thumbs/wrong-buzzer.png",
+        "sha256": "dce337519ac2b3d0c1fb4cd8806dbbe7e62cc1978580a727be8c61ed971e06a4",
+        "bytes": 1594
+      },
+      "nsfw": false,
+      "added": "2026-12-14"
+    }
+  ]
+}

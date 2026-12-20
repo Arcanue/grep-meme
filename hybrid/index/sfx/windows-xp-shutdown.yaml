@@ -1,0 +1,21 @@
+id: windows-xp-shutdown
+title: Windows XP shutdown
+kind: sfx
+description: The Windows XP shutdown chime. Use for leaving, brain shutting down, or the end of something.
+tags:
+  - windows
+  - shutdown
+  - computer
+  - ending
+emotions:
+  - leaving
+  - ending
+region: GLOBAL
+origin:
+  type: other
+  name: Windows XP
+source:
+  search: windows xp shutdown sound
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

@@ -1,0 +1,25 @@
+id: arnab-goswami-reaction
+title: Arnab Goswami news-debate reaction
+kind: clip
+quote: The nation wants to know!
+description: Arnab Goswami shouting during a prime-time news debate. Use for demanding answers, loud arguments, dramatic outrage, or asking a nosy question.
+tags:
+  - arnab goswami
+  - news
+  - debate
+  - shouting
+  - republic
+emotions:
+  - angry
+  - demanding
+aliases:
+  - nation wants to know
+language: en
+region: IN
+origin:
+  type: news
+source:
+  search: arnab goswami meme template
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

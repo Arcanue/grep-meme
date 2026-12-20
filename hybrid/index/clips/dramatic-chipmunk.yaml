@@ -1,0 +1,21 @@
+id: dramatic-chipmunk
+title: Dramatic chipmunk
+kind: clip
+description: A prairie dog turns dramatically to the camera with a music sting. Use for dramatic reveals or sudden realisations.
+tags:
+  - dramatic
+  - chipmunk
+  - prairie dog
+  - classic
+emotions:
+  - dramatic
+  - suspicious
+region: GLOBAL
+origin:
+  type: viral
+  year: 2007
+source:
+  search: dramatic chipmunk original
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

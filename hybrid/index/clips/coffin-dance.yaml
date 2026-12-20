@@ -1,0 +1,22 @@
+id: coffin-dance
+title: Coffin dance
+kind: clip
+description: Ghanaian pallbearers dancing with a coffin (Astronomia). Use for epic fails, "it's over", or someone doomed.
+tags:
+  - coffin dance
+  - astronomia
+  - pallbearers
+  - fail
+emotions:
+  - doomed
+  - fail
+region: GLOBAL
+origin:
+  type: viral
+  year: 2020
+source:
+  search: coffin dance meme green screen
+  max_duration: 40
+  green_screen: true
+added_by: grep-meme maintainers
+added_at: 2026-12-14

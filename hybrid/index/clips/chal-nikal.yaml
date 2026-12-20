@@ -1,0 +1,20 @@
+id: chal-nikal
+title: Chal nikal
+kind: clip
+quote: Chal nikal
+description: Dismissively telling someone to get lost. Use for rejecting a bad idea, kicking someone out, or "nope, bye".
+tags:
+  - dismiss
+  - reject
+  - viral
+emotions:
+  - dismissive
+language: hi
+region: IN
+origin:
+  type: viral
+source:
+  search: chal nikal meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

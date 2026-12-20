@@ -1,0 +1,19 @@
+id: bonk
+title: Bonk
+kind: sfx
+description: Cartoon "bonk" hit. Use for hitting someone (playfully), "go to horny jail", or a dumb moment.
+tags:
+  - bonk
+  - hit
+  - cartoon
+emotions:
+  - funny
+  - punish
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: bonk sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

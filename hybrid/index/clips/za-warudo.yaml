@@ -1,0 +1,24 @@
+id: za-warudo
+title: ZA WARUDO (time stop)
+kind: clip
+quote: ZA WARUDO! Toki wo tomare!
+description: Dio stops time. Use for freezing time, a pause before the punchline, or "hold on, let me explain".
+tags:
+  - jojo
+  - dio
+  - time stop
+  - za warudo
+  - anime
+emotions:
+  - dramatic
+  - pause
+language: ja
+region: GLOBAL
+origin:
+  type: anime
+  name: JoJo's Bizarre Adventure
+source:
+  search: za warudo time stop sound effect
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

@@ -1,0 +1,42 @@
+{
+  "$schema": "./registry.schema.json",
+  "format": 1,
+  "updated": "2026-12-14",
+  "packs": [
+    {
+      "name": "starter",
+      "version": "1.0.0",
+      "title": "grep-meme starter pack",
+      "description": "Small, fully original test pack: synthesized meme sound effects, text-based reaction clips, GIFs, transparent stickers and meme templates, with English and Hindi/Hinglish items. Made from scratch for grep-meme (no third-party footage), released as CC0.",
+      "license": "CC0-1.0",
+      "rights": "original",
+      "kinds": [
+        "clip",
+        "gif",
+        "image",
+        "sfx",
+        "sticker"
+      ],
+      "languages": [
+        "en",
+        "hi"
+      ],
+      "regions": [
+        "GLOBAL",
+        "IN"
+      ],
+      "items": 31,
+      "bytes": 2511540,
+      "pack_sha256": "a2fa3e1448931adc009fda87cd17ec833b41f9fc85ac2c51b0821f5ebba18852",
+      "sources": [
+        {
+          "type": "http",
+          "base": "https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/starter/pack/"
+        }
+      ],
+      "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
+      "nsfw": false,
+      "recommended": true
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+id: naruto-sadness-and-sorrow
+title: Naruto — Sadness and Sorrow
+kind: sfx
+description: The iconic sad Naruto flute theme. Use for sad backstories, emotional moments, or mock tragedy.
+tags:
+  - naruto
+  - sad
+  - flute
+  - anime
+  - theme
+emotions:
+  - sad
+  - emotional
+region: GLOBAL
+origin:
+  type: anime
+  name: Naruto
+source:
+  search: naruto sad music sound effect
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

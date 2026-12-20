@@ -1,0 +1,20 @@
+id: are-baap-re-sfx
+title: Are baap re
+kind: sfx
+quote: Are baap re!
+description: Classic Indian exclamation of shock. Use for sudden surprises, scary bills, or big reveals.
+tags:
+  - shock
+  - exclamation
+  - hindi
+emotions:
+  - shocked
+language: hi
+region: IN
+origin:
+  type: viral
+source:
+  search: are baap re sound effect
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

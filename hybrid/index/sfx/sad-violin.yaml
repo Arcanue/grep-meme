@@ -1,0 +1,19 @@
+id: sad-violin
+title: Sad violin
+kind: sfx
+description: The tiny sad violin. Use for mock sympathy, sob stories, or a tragic (but funny) moment.
+tags:
+  - violin
+  - sad
+  - sympathy
+emotions:
+  - sad
+  - mocking
+region: GLOBAL
+origin:
+  type: music
+source:
+  search: sad violin meme sound effect
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

@@ -1,0 +1,20 @@
+id: anime-wow
+title: Anime "wow"
+kind: sfx
+quote: Wow~
+description: The high-pitched anime girl "wow". Use for fake amazement, being impressed, or cute surprise.
+tags:
+  - anime
+  - wow
+  - cute
+emotions:
+  - impressed
+  - cute
+region: GLOBAL
+origin:
+  type: anime
+source:
+  search: anime wow sound effect
+  max_duration: 5
+added_by: grep-meme maintainers
+added_at: 2026-12-14

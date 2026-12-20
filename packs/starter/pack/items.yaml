@@ -1,0 +1,223 @@
+# Per-item metadata for the starter pack, keyed by item id (= media file stem).
+# Technical fields (duration, size, hashes, thumbnails) are filled in by `grep-meme-packs build`.
+
+# ---------------------------------------------------------------- sound effects
+bass-boom:
+  title: Bass boom
+  description: Deep, pitch-dropping sub boom. Drop it on the punchline, a hard cut or a reveal to make the moment land.
+  tags: [boom, impact, punchline, bass, drop, hit]
+  emotions: [dramatic, funny]
+  featured: 1
+cartoon-boing:
+  title: Cartoon boing
+  description: Springy cartoon boing. Use for bounces, silly falls, something popping up, or a goofy reaction.
+  tags: [boing, spring, cartoon, bounce, silly]
+  emotions: [goofy, playful]
+whoosh-transition:
+  title: Whoosh transition
+  description: Short airy whoosh for swipes, zooms, text flying in and scene transitions.
+  tags: [whoosh, swoosh, transition, swipe, zoom]
+  emotions: [energetic]
+ding-correct:
+  title: Ding (correct!)
+  description: Bright bell ding for a correct answer, a good idea, a checkmark or "level up" moments.
+  tags: [ding, bell, correct, success, notification, idea]
+  emotions: [happy, satisfied]
+wrong-buzzer:
+  title: Wrong answer buzzer
+  description: Harsh buzzer for wrong answers, fails, rejected ideas and "nope" moments.
+  tags: [buzzer, wrong, fail, error, nope, quiz]
+  emotions: [disappointed, funny]
+fail-descend:
+  title: Fail (descending notes)
+  description: Four sad descending notes, the classic musical "you failed" beat for a flop, a letdown or an anticlimax.
+  tags: [fail, sad, letdown, flop, descending, trombone]
+  emotions: [sad, disappointed, funny]
+  featured: 4
+ba-dum-tss:
+  title: Ba dum tss
+  description: Drum rimshot after a bad joke or a pun. Use right after the punchline of a dad joke.
+  aliases: [rimshot, badum tss]
+  tags: [rimshot, drum, joke, pun, comedy]
+  emotions: [funny, cringe]
+  featured: 3
+record-scratch:
+  title: Record scratch
+  description: Vinyl scratch / rewind. Use for "wait, rewind", freeze-frame intros ("yep, that's me") and abrupt stops.
+  tags: [record scratch, rewind, stop, freeze frame, vinyl]
+  emotions: [surprised]
+crickets:
+  title: Crickets (awkward silence)
+  description: Cricket chirps for awkward silence, a joke that didn't land, nobody answering, or an empty room.
+  aliases: [awkward silence, silence]
+  tags: [crickets, silence, awkward, no response]
+  emotions: [awkward, cringe]
+  featured: 2
+dramatic-sting:
+  title: Dramatic sting (dun dun dunnn)
+  description: Three low orchestral-style hits with echo for a dramatic reveal, plot twist or suspicious discovery.
+  aliases: [dun dun dun]
+  tags: [dramatic, reveal, plot twist, suspense, sting]
+  emotions: [dramatic, suspicious, shocked]
+dhol-beat-drop:
+  title: Dhol beat drop
+  description: Punchy dhol-style groove (synthesized). Use for desi hype moments, celebrations, entries and "shaadi" energy.
+  tags: [dhol, desi, beat, celebration, hype, bhangra]
+  emotions: [hype, happy]
+  language: hi
+  region: IN
+  featured: 2
+
+# ---------------------------------------------------------------- clips
+wait-what-dramatic-zoom:
+  title: "Wait... what? (dramatic zoom)"
+  quote: Wait... what?
+  description: Slow dramatic zoom into "WAIT… WHAT?" with a dun-dun-dunnn sting. Use when something makes no sense or a shocking detail appears.
+  tags: [wait what, confused, dramatic zoom, shock, reveal]
+  emotions: [confused, shocked, dramatic]
+  featured: 1
+awkward-silence-crickets:
+  title: Awkward silence (*crickets*)
+  quote: "*crickets*"
+  description: Dark screen reading "*crickets*" with cricket chirps. Use after a joke flops, a question gets no answer, or for dead silence.
+  tags: [awkward, silence, crickets, no response, cringe]
+  emotions: [awkward, cringe]
+  featured: 2
+plot-twist-scratch:
+  title: Plot twist (record scratch)
+  quote: PLOT TWIST
+  description: Shaking yellow "PLOT TWIST" title with a record scratch. Use when the story suddenly flips or an unexpected turn happens.
+  tags: [plot twist, twist, surprise, record scratch, reveal]
+  emotions: [surprised, dramatic]
+  featured: 3
+brain-exe-stopped-working:
+  title: brain.exe has stopped working
+  quote: brain.exe has stopped working
+  description: Fake error dialog "brain.exe has stopped working" pops up with a buzzer. Use for confusion, overload, blanking out or a dumb mistake.
+  tags: [brain exe, error, confused, blank, overload, computer]
+  green_screen: false
+  emotions: [confused, overwhelmed, funny]
+jugaad-safal:
+  title: Jugaad safal! (hack worked)
+  quote: जुगाड़ सफल!
+  aliases: [jugaad successful, jugaad worked]
+  description: Hindi title "जुगाड़ सफल!" (the hack worked!) pops up with a ding. Use when a hacky workaround or desi fix actually works.
+  tags: [jugaad, hack, workaround, success, desi, hinglish]
+  emotions: [proud, happy, funny]
+  language: hi
+  region: IN
+  featured: 1
+arre-bhai-dhol:
+  title: Arre bhai! (dhol)
+  quote: अरे भाई!
+  aliases: [arre bhai, are bhai]
+  description: "\"अरे भाई!\" (arre bhai, \"oh brother!\") pulsing to a dhol beat. Use for disbelief, a friend doing something wild, or hype."
+  tags: [arre bhai, bhai, disbelief, hype, desi, hinglish]
+  emotions: [shocked, hype, funny]
+  language: hi
+  region: IN
+  featured: 2
+wow-pop-greenscreen:
+  title: WOW! pop (green screen)
+  quote: WOW!
+  description: Big "WOW!" pops in with a boing on a green screen. Key it out (prepare_clip chroma_key auto) and overlay it on an amazing moment.
+  tags: [wow, amazed, green screen, overlay, pop]
+  emotions: [amazed, excited]
+bass-boom-impact:
+  title: BOOM impact
+  quote: BOOM
+  description: Red "BOOM" text shakes on black with a bass boom. Use as a hard-hitting punchline card or a mic-drop moment.
+  tags: [boom, impact, mic drop, punchline, hit]
+  emotions: [dramatic, hype]
+
+# ---------------------------------------------------------------- gifs
+loading-forever:
+  title: Loading forever
+  quote: loading… since 2019
+  description: Spinner that never finishes ("loading… since 2019"). Use for waiting, slow responses, buffering or a slow brain.
+  tags: [loading, waiting, slow, buffering, spinner]
+  emotions: [bored, impatient]
+hmm-thinking-dots:
+  title: Hmm... (thinking)
+  quote: hmm...
+  description: "\"hmm...\" with dots appearing one by one. Use while someone is thinking, being skeptical, or considering a bad idea."
+  tags: [hmm, thinking, skeptical, pondering]
+  emotions: [thoughtful, skeptical]
+facepalm-bhai-please:
+  title: "*facepalm* bhai please"
+  quote: "*facepalm* bhai please"
+  description: Text card "*facepalm* bhai please" gently pulsing. Use when a friend says something dumb or for second-hand embarrassment.
+  tags: [facepalm, bhai, please, cringe, hinglish]
+  emotions: [embarrassed, annoyed]
+  language: hi
+  region: IN
+
+# ---------------------------------------------------------------- stickers
+arre-bhai-sticker:
+  title: Arre bhai! sticker
+  quote: अरे भाई!
+  aliases: [arre bhai]
+  description: Transparent pulsing yellow "अरे भाई!" text sticker. Overlay it on reactions to friends' antics.
+  tags: [arre bhai, sticker, hinglish, text, overlay]
+  emotions: [shocked, funny]
+  language: hi
+  region: IN
+  featured: 1
+bruh-sticker:
+  title: BRUH sticker
+  quote: BRUH
+  description: Transparent shaking "BRUH" text sticker. Overlay it on disappointing or unbelievable moments.
+  tags: [bruh, sticker, text, overlay, disbelief]
+  emotions: [disappointed, unimpressed]
+  featured: 2
+sheesh-sticker:
+  title: SHEESH sticker
+  quote: SHEESH
+  description: Transparent "SHEESH" text sticker that spins in. Overlay it on something impressive, a flex or a hot take.
+  tags: [sheesh, sticker, flex, impressive, overlay]
+  emotions: [impressed, hype]
+ok-stamp-sticker:
+  title: OK! stamp sticker
+  quote: OK!
+  description: Green rubber-stamp "OK!" with transparency. Use to approve, sign off or mark something as done.
+  tags: [ok, approved, stamp, done, sticker]
+  emotions: [satisfied]
+kya-baat-hai-sticker:
+  title: Kya baat hai! sticker
+  quote: क्या बात है!
+  aliases: [kya baat hai, wah]
+  description: Transparent "क्या बात है!" (what a thing! / bravo) sticker for praising something brilliant.
+  tags: [kya baat hai, wah, praise, sticker, hinglish]
+  emotions: [impressed, happy]
+  language: hi
+  region: IN
+jugaad-certified-badge:
+  title: Jugaad certified badge
+  quote: जुगाड़ CERTIFIED
+  description: Orange round "जुगाड़ CERTIFIED" badge sticker with transparency. Slap it on hacky fixes and duct-tape solutions.
+  tags: [jugaad, badge, certified, hack, sticker, desi]
+  emotions: [proud, funny]
+  language: hi
+  region: IN
+
+# ---------------------------------------------------------------- image templates
+expectation-vs-reality-template:
+  title: Expectation vs reality template
+  description: Blank two-panel "EXPECTATION / REALITY" template (1080x1080). Put the ideal on the left and the sad truth on the right.
+  tags: [expectation vs reality, template, two panel, comparison]
+  emotions: [funny, disappointed]
+caption-top-bottom-template:
+  title: Top/bottom caption template
+  quote: when the code works on the first try / but nobody saw it
+  description: 4:5 image template with top and bottom captions around an empty reaction slot. Replace the text or drop a reaction in the middle.
+  tags: [template, caption, coding, developer, reaction slot]
+  emotions: [proud, sad]
+bhai-ye-kya-tha-card:
+  title: Bhai ye kya tha? card
+  quote: भाई ये क्या था?
+  aliases: [bhai ye kya tha, bro what was that]
+  description: Black text card "भाई ये क्या था?" (bro, what was that?). Cut to it right after something baffling.
+  tags: [bhai ye kya tha, text card, confused, hinglish]
+  emotions: [confused, shocked]
+  language: hi
+  region: IN

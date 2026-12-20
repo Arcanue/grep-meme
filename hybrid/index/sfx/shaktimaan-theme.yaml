@@ -1,0 +1,23 @@
+id: shaktimaan-theme
+title: Shaktimaan theme
+kind: sfx
+description: The 90s Shaktimaan superhero theme. Use for a hero entrance, someone saving the day, or 90s-kid nostalgia.
+tags:
+  - shaktimaan
+  - superhero
+  - 90s
+  - nostalgia
+  - theme
+emotions:
+  - heroic
+  - nostalgic
+region: IN
+origin:
+  type: tv
+  name: Shaktimaan
+  year: 1997
+source:
+  search: shaktimaan theme sound effect
+  max_duration: 40
+added_by: grep-meme maintainers
+added_at: 2026-12-14

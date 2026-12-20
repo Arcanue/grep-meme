@@ -1,0 +1,18 @@
+id: huh-cat
+title: Huh? cat
+kind: clip
+description: A cat going "huh?" in confusion. Use for confusion, "what did you just say?", or nonsense.
+tags:
+  - cat
+  - huh
+  - confused
+emotions:
+  - confused
+region: GLOBAL
+origin:
+  type: viral
+source:
+  search: huh cat meme template
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

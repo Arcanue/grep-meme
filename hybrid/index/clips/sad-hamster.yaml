@@ -1,0 +1,20 @@
+id: sad-hamster
+title: Sad hamster
+kind: clip
+description: A hamster staring sadly into the camera with violin music. Use for mild sadness, rejection, or sympathetic moments.
+tags:
+  - hamster
+  - sad
+  - violin
+emotions:
+  - sad
+  - cute
+region: GLOBAL
+origin:
+  type: viral
+  year: 2023
+source:
+  search: sad hamster meme template
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

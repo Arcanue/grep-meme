@@ -1,0 +1,105 @@
+import { homedir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { SOURCES, type SourceName } from './types.ts';
+
+export const VERSION = '0.1.0';
+export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
+
+/**
+ * Read an env var, ignoring values that are empty or still contain an unexpanded `${VAR}`
+ * placeholder (Claude Code passes `${GIPHY_API_KEY}` through literally when the var is unset).
+ */
+export function env(name: string): string | undefined {
+  const v = process.env[name]?.trim();
+  if (!v || /\$\{[^}]*\}/.test(v)) return undefined;
+  return v;
+}
+
+function flag(name: string, def: boolean): boolean {
+  const v = env(name);
+  if (v === undefined) return def;
+  return !/^(0|false|no|off)$/i.test(v);
+}
+
+/** Package root (works from src/*.ts in dev and dist/cli.js when built). */
+export const PKG_ROOT = (() => {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 4; i++) {
+    if (existsSync(join(dir, 'package.json')) && existsSync(join(dir, 'index'))) return dir;
+    dir = dirname(dir);
+  }
+  return resolve(dirname(fileURLToPath(import.meta.url)), '..');
+})();
+
+export const HOME = resolve(env('GREP_MEME_HOME') ?? join(homedir(), '.grep-meme'));
+
+export const paths = {
+  home: HOME,
+  bundledIndex: join(PKG_ROOT, 'index'),
+  userIndex: join(HOME, 'index'),
+  cache: join(HOME, 'cache'),
+  media: join(HOME, 'cache', 'media'),
+  bin: join(HOME, 'bin'),
+  models: join(HOME, 'models'),
+  resultStore: join(HOME, 'cache', 'results.json'),
+  resolved: join(HOME, 'cache', 'resolved.json'),
+  state: join(HOME, 'state.json'),
+};
+
+export function ensureDir(p: string): string {
+  mkdirSync(p, { recursive: true });
+  return p;
+}
+
+/** API keys: GREP_MEME_*_KEY (set by the Claude Code plugin's userConfig prompt) win over plain env vars. */
+export const keys = {
+  klipy: env('GREP_MEME_KLIPY_KEY') ?? env('KLIPY_API_KEY'),
+  giphy: env('GREP_MEME_GIPHY_KEY') ?? env('GIPHY_API_KEY'),
+  tenor: env('GREP_MEME_TENOR_KEY') ?? env('TENOR_API_KEY'),
+  freesound: env('GREP_MEME_FREESOUND_KEY') ?? env('FREESOUND_API_KEY'),
+};
+
+function parseSources(): Set<SourceName> | undefined {
+  const v = env('GREP_MEME_SOURCES');
+  if (!v) return undefined;
+  const set = new Set<SourceName>();
+  for (const s of v.split(',').map((x) => x.trim().toLowerCase())) {
+    if ((SOURCES as readonly string[]).includes(s)) set.add(s as SourceName);
+  }
+  return set;
+}
+
+export const settings = {
+  /** Explicit allow-list of sources (GREP_MEME_SOURCES=index,youtube,klipy). Undefined = all available. */
+  sources: parseSources(),
+  semantic: flag('GREP_MEME_SEMANTIC', true),
+  /** Warm the embedding model in the background when the MCP server starts. */
+  warm: flag('GREP_MEME_WARM', true),
+  safe: flag('GREP_MEME_SAFE', true),
+  embeddingModel: env('GREP_MEME_EMBED_MODEL') ?? 'Xenova/gte-small',
+  extraIndexDirs: (env('GREP_MEME_INDEX_DIRS') ?? '').split(/[,:;]/).map((s) => s.trim()).filter(Boolean),
+  ytdlp: env('GREP_MEME_YTDLP'),
+  ffmpeg: env('GREP_MEME_FFMPEG'),
+  /** Default region used for trending lists (ISO 3166 alpha-2, lower-case). */
+  region: (env('GREP_MEME_REGION') ?? 'in').toLowerCase(),
+  timeoutMs: Number(env('GREP_MEME_TIMEOUT_MS') ?? 8000),
+};
+
+interface State {
+  customerId: string;
+}
+
+/** Small persisted state (stable anonymous customer id that some APIs ask for). */
+export function state(): State {
+  try {
+    return JSON.parse(readFileSync(paths.state, 'utf8')) as State;
+  } catch {
+    const s: State = { customerId: randomUUID() };
+    ensureDir(HOME);
+    writeFileSync(paths.state, JSON.stringify(s, null, 2));
+    return s;
+  }
+}

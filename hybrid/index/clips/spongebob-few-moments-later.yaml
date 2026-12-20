@@ -1,0 +1,22 @@
+id: spongebob-few-moments-later
+title: A few moments later (SpongeBob card)
+kind: clip
+description: SpongeBob narrator time card ("A few moments later", "2000 years later"). Use for time skips and waiting jokes.
+tags:
+  - spongebob
+  - time card
+  - time skip
+  - narrator
+emotions:
+  - waiting
+  - transition
+language: en
+region: GLOBAL
+origin:
+  type: tv
+  name: SpongeBob SquarePants
+source:
+  search: a few moments later spongebob meme
+  max_duration: 15
+added_by: grep-meme maintainers
+added_at: 2026-12-14

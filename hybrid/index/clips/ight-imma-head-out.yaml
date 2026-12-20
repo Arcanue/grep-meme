@@ -1,0 +1,22 @@
+id: ight-imma-head-out
+title: Ight, imma head out
+kind: clip
+quote: Ight, imma head out
+description: SpongeBob gets up from the chair and leaves. Use for leaving an awkward situation, quitting, or "not my problem".
+tags:
+  - spongebob
+  - leaving
+  - exit
+emotions:
+  - awkward
+  - leaving
+language: en
+region: GLOBAL
+origin:
+  type: tv
+  name: SpongeBob SquarePants
+source:
+  search: ight imma head out spongebob meme template
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14

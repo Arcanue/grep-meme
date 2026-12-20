@@ -1,0 +1,6 @@
+{
+  "$schema": "./blocklist.schema.json",
+  "format": 1,
+  "updated": "2026-12-14",
+  "entries": []
+}

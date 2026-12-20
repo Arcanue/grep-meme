@@ -1,0 +1,21 @@
+id: hum-toh-doobenge-sanam
+title: Hum toh doobenge sanam
+kind: sfx
+quote: Hum toh doobenge sanam, tumko bhi le doobenge
+description: "\"If I sink, I'm taking you with me.\" Use for dragging friends into trouble, group failure, or mutual destruction."
+tags:
+  - sinking
+  - fail
+  - friends
+emotions:
+  - doomed
+  - funny
+language: hi
+region: IN
+origin:
+  type: viral
+source:
+  search: hum to dube hai sanam tujhe bhi leke dubenge
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

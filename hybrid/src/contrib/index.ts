@@ -1,0 +1,176 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { stringify } from 'yaml';
+import { ensureDir, paths } from '../config.ts';
+import { loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
+import { IndexEntrySchema, KIND_DIRS, type IndexEntry, type IndexEntryInput } from '../index/schema.ts';
+import { scoreCandidate, ytSearchDeep } from '../providers/youtube.ts';
+import { mapLimit, overlap, slugify } from '../util.ts';
+import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
+
+export interface AddResult {
+  file: string;
+  entry: IndexEntry;
+  duplicates: { id: string; title: string; why: string }[];
+  verification?: { ok: boolean; detail: string };
+  next: string;
+}
+
+/** Normalise free-form input into a valid entry (id from title, sorted unique tags, etc). */
+export function normalizeEntry(input: Partial<IndexEntryInput> & { title: string }): IndexEntry {
+  const tags = [...new Set((input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))];
+  const raw = {
+    ...input,
+    id: input.id ?? slugify(input.title, 70),
+    tags: tags.length ? tags : [input.kind ?? 'meme'],
+    emotions: input.emotions?.map((e) => e.trim().toLowerCase()),
+    language: input.language?.toLowerCase(),
+    region: input.region?.toUpperCase(),
+    added_at: input.added_at ?? new Date().toISOString().slice(0, 10),
+  };
+  for (const k of Object.keys(raw) as (keyof typeof raw)[]) if (raw[k] === undefined) delete raw[k];
+  if (raw.source) raw.source = Object.fromEntries(Object.entries(raw.source).filter(([, v]) => v !== undefined)) as typeof raw.source;
+  const r = IndexEntrySchema.safeParse(raw);
+  if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; '));
+  return r.data;
+}
+
+export function findDuplicates(entry: IndexEntry, existing: IndexEntry[]): AddResult['duplicates'] {
+  const dups: AddResult['duplicates'] = [];
+  for (const e of existing) {
+    if (e.id === entry.id) {
+      dups.push({ id: e.id, title: e.title, why: 'same id' });
+      continue;
+    }
+    if (entry.source.url && e.source.url && entry.source.url === e.source.url && e.source.start === entry.source.start) {
+      dups.push({ id: e.id, title: e.title, why: 'same source url' });
+      continue;
+    }
+    const a = `${entry.title} ${entry.quote ?? ''}`;
+    const b = `${e.title} ${e.quote ?? ''}`;
+    if (e.kind === entry.kind && overlap(a, b) >= 0.8 && overlap(b, a) >= 0.8) dups.push({ id: e.id, title: e.title, why: 'near-identical title/quote' });
+  }
+  return dups;
+}
+
+/** Check that an entry's source still yields media: pinned URL exists, or search returns a short candidate. */
+export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; detail: string }> {
+  try {
+    if (entry.source.url) {
+      const bin = await findYtdlp();
+      const r = await run(bin, [...ytdlpBaseArgs(), '--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], { timeoutMs: 60_000 });
+      if (r.code === 0) return { ok: true, detail: `url ok: ${r.stdout.trim().slice(0, 120)}` };
+      if (!entry.source.search) return { ok: false, detail: `url failed: ${r.stderr.trim().split('\n').at(-1)}` };
+    }
+    const max = entry.source.max_duration ?? (entry.kind === 'sfx' ? 30 : 90);
+    const c = await ytSearchDeep(entry.source.search!, max);
+    if (!c.length) return { ok: false, detail: `search "${entry.source.search}" returned nothing ≤${max}s` };
+    // Same picker fetch_meme uses; "weak" = the chosen title shares little with the meme's title, quote or aliases.
+    const intent = { title: entry.title, quote: entry.quote, tags: entry.tags, kind: entry.kind, greenScreen: entry.source.green_screen };
+    const best = c.map((x, i) => ({ x, s: scoreCandidate(x, intent) - i * 0.05 })).sort((a, b) => b.s - a.s)[0]!.x;
+    const match = Math.max(...[entry.title, entry.quote, ...entry.aliases, entry.tags.slice(0, 2).join(' ')].filter((t): t is string => !!t).map((t) => overlap(t, best.title)));
+    return {
+      ok: true,
+      detail: `${c.length} candidates ≤${max}s; picks: "${best.title}" (${best.duration ?? '?'}s)${match < 0.34 ? ' — WEAK MATCH, refine the search query' : ''}`,
+    };
+  } catch (e) {
+    return { ok: false, detail: (e as Error).message };
+  }
+}
+
+/**
+ * Write an entry as YAML. Default target is your personal index (~/.grep-meme/index), which is loaded
+ * automatically. Pass repoDir (a clone of grep-meme) to write it where a PR can pick it up.
+ */
+export async function addEntry(
+  input: Partial<IndexEntryInput> & { title: string },
+  opts: { repoDir?: string; verify?: boolean; overwrite?: boolean } = {},
+): Promise<AddResult> {
+  const entry = normalizeEntry(input);
+  const existing = loadIndex().entries.map((l) => l.entry);
+  const duplicates = findDuplicates(entry, existing);
+  if (duplicates.some((d) => d.why === 'same id') && !opts.overwrite) {
+    throw new Error(`An entry with id "${entry.id}" already exists. Pick a different id or pass overwrite.`);
+  }
+  const verification = opts.verify ? await verifySource(entry) : undefined;
+
+  const root = opts.repoDir ? resolve(opts.repoDir, existsSync(resolve(opts.repoDir, 'hybrid/index')) ? 'hybrid/index' : 'index') : paths.userIndex;
+  const dir = ensureDir(join(root, KIND_DIRS[entry.kind]));
+  const file = join(dir, `${entry.id}.yaml`);
+  if (existsSync(file) && !opts.overwrite) throw new Error(`File exists: ${file}`);
+  writeFileSync(file, toYaml(entry));
+
+  const next = opts.repoDir
+    ? `Saved to the repo. To contribute: cd ${resolve(opts.repoDir)} && git checkout -b add-${entry.id} && git add ${relative(resolve(opts.repoDir), file)} && git commit -m "index: add ${entry.id}" && gh pr create --fill`
+    : `Saved to your personal index (${paths.userIndex}); it's searchable now. To share it with everyone, run: grep-meme add --from ${file} --repo <path-to-your-grep-meme-clone> and open a PR.`;
+  return { file, entry, duplicates, verification, next };
+}
+
+export function toYaml(e: IndexEntry): string {
+  // Stable, human-friendly key order; drop empty arrays/defaults to keep files short.
+  const ordered: Record<string, unknown> = {
+    id: e.id,
+    title: e.title,
+    kind: e.kind,
+    quote: e.quote,
+    description: e.description,
+    tags: e.tags,
+    emotions: e.emotions.length ? e.emotions : undefined,
+    aliases: e.aliases.length ? e.aliases : undefined,
+    language: e.language,
+    region: e.region,
+    origin: e.origin,
+    source: Object.fromEntries(Object.entries(e.source).filter(([k, v]) => v !== undefined && !(k === 'green_screen' && v === false))),
+    nsfw: e.nsfw || undefined,
+    added_by: e.added_by,
+    added_at: e.added_at,
+  };
+  for (const k of Object.keys(ordered)) if (ordered[k] === undefined) delete ordered[k];
+  return stringify(ordered, { lineWidth: 0 });
+}
+
+export interface ValidateReport {
+  files: number;
+  valid: number;
+  errors: { file: string; message: string }[];
+  warnings: { file: string; message: string }[];
+}
+
+/** Schema + uniqueness + filename checks for a directory of entries (used in CI). */
+export function validateDir(dir: string): ValidateReport {
+  const files = walkYaml(dir);
+  const errors: ValidateReport['errors'] = [];
+  const warnings: ValidateReport['warnings'] = [];
+  const seen = new Map<string, string>();
+  const entries: { e: IndexEntry; file: string }[] = [];
+  for (const file of files) {
+    const rel = relative(process.cwd(), file);
+    const { entry, issue } = parseEntryFile(file);
+    if (!entry) {
+      errors.push({ file: rel, message: issue ?? 'invalid' });
+      continue;
+    }
+    if (!file.endsWith(`/${entry.id}.yaml`) && !file.endsWith(`\\${entry.id}.yaml`)) errors.push({ file: rel, message: `filename must be ${entry.id}.yaml` });
+    if (!file.includes(`${KIND_DIRS[entry.kind]}`)) warnings.push({ file: rel, message: `kind "${entry.kind}" usually lives in ${KIND_DIRS[entry.kind]}/` });
+    if (seen.has(entry.id)) errors.push({ file: rel, message: `duplicate id "${entry.id}" (also in ${seen.get(entry.id)})` });
+    seen.set(entry.id, rel);
+    if (!entry.source.search && entry.source.url) warnings.push({ file: rel, message: 'pinned url without a search fallback — add source.search so link rot can self-heal' });
+    entries.push({ e: entry, file: rel });
+  }
+  for (let i = 0; i < entries.length; i++) {
+    const others = entries.slice(i + 1).map((x) => x.e);
+    for (const d of findDuplicates(entries[i]!.e, others)) {
+      if (d.why !== 'same id') warnings.push({ file: entries[i]!.file, message: `possible duplicate of ${d.id} (${d.why})` });
+    }
+  }
+  return { files: files.length, valid: entries.length, errors, warnings };
+}
+
+export async function checkLinks(dir: string, opts: { concurrency?: number; only?: string[] } = {}): Promise<{ id: string; file: string; ok: boolean; detail: string }[]> {
+  const files = walkYaml(dir).filter((f) => !opts.only?.length || opts.only.some((o) => f.endsWith(o) || f.includes(o)));
+  const entries = files.map((f) => ({ f, e: parseEntryFile(f).entry })).filter((x): x is { f: string; e: IndexEntry } => !!x.e);
+  return mapLimit(entries, opts.concurrency ?? 4, async ({ f, e }) => {
+    const v = await verifySource(e);
+    return { id: e.id, file: relative(process.cwd(), f), ...v };
+  });
+}

@@ -1,0 +1,23 @@
+id: tunak-tunak-tun
+title: Tunak tunak tun
+kind: sfx
+description: Daler Mehndi's iconic bhangra hook. Use for celebrations, dancing, or chaotic happy energy.
+tags:
+  - daler mehndi
+  - bhangra
+  - dance
+  - celebration
+emotions:
+  - happy
+  - celebration
+language: pa
+region: IN
+origin:
+  type: music
+  name: Tunak Tunak Tun — Daler Mehndi
+  year: 1998
+source:
+  search: tunak tunak tun short meme
+  max_duration: 30
+added_by: grep-meme maintainers
+added_at: 2026-12-14

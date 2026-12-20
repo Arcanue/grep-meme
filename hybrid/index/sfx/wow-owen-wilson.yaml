@@ -1,0 +1,21 @@
+id: wow-owen-wilson
+title: Wow (Owen Wilson)
+kind: sfx
+quote: Wow
+description: Owen Wilson's signature "wow". Use for being impressed, sarcastic amazement, or a surprising reveal.
+tags:
+  - owen wilson
+  - wow
+  - impressed
+emotions:
+  - impressed
+  - surprised
+language: en
+region: GLOBAL
+origin:
+  type: film
+source:
+  search: owen wilson wow sound effect
+  max_duration: 10
+added_by: grep-meme maintainers
+added_at: 2026-12-14

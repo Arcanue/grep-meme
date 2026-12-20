@@ -1,0 +1,22 @@
+id: leonardo-dicaprio-pointing
+title: Leonardo DiCaprio pointing
+kind: clip
+description: DiCaprio pointing at the TV in recognition. Use for "hey, that's me/that's the thing I know", or spotting a reference.
+tags:
+  - leonardo dicaprio
+  - pointing
+  - recognition
+  - once upon a time in hollywood
+emotions:
+  - recognition
+  - excited
+region: GLOBAL
+origin:
+  type: film
+  name: Once Upon a Time in Hollywood
+  year: 2019
+source:
+  search: leonardo dicaprio pointing meme template
+  max_duration: 20
+added_by: grep-meme maintainers
+added_at: 2026-12-14
