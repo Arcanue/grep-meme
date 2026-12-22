@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
 import { settings } from '../config.ts';
 import { getMeme } from '../engine.ts';
-import { confirmPick, confirmedPick, rejectPick } from '../memory.ts';
+import { confirmPick, rejectPick } from '../memory.ts';
 import { fetchMeme } from '../media/fetch.ts';
 import { isStill, prepareMeme, type PrepOptions } from '../media/prep.ts';
 import { probe, type ProbeInfo } from '../media/probe.ts';
@@ -90,17 +90,16 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
     if (!existsSync(input)) throw new Error(`File not found: ${input}`);
     title = basename(input, extname(input));
   } else {
-    // A trim confirmed in an earlier edit still points at the right moment, unless this pick says otherwise.
-    const known = meme?.source === 'index' && meme.recipe && pick.start === undefined && pick.end === undefined ? confirmedPick(meme.id) : undefined;
-    trimmed = known ? { start: known.start, end: known.end } : { start: meme?.recipe?.start, end: meme?.recipe?.end };
     const got = await fetchMeme({
       ...(meme ? { id: meme.id } : { url: pick.url }),
       format: sound ? 'mp3' : beat.role === 'overlay' && meme && (meme.kind === 'gif' || meme.kind === 'sticker') ? 'webm' : undefined,
-      ...(known ? { start: known.start, end: known.end } : {}),
+      // Times given here may lie outside the known window, so ask for them instead of cutting inside it.
+      ...(meme?.source === 'index' && meme.recipe && (pick.start !== undefined || pick.end !== undefined) ? { start: pick.start ?? 0, end: pick.end } : {}),
       maxHeight: Math.min(1080, Math.max(480, canvas.height)),
       audio: false,
     });
     input = got.cachePath;
+    trimmed = got.trim ?? {};
     sourceUrl = got.sourceUrl;
     title = got.resolvedTitle && !meme?.quote && meme?.source !== 'index' ? got.resolvedTitle : got.title;
   }
@@ -278,7 +277,10 @@ export async function pickMemes(o: PickOptions): Promise<{ plan: MemePlan; image
         continue;
       }
       const from = same.startsWith('url:') ? { url: same.slice(4) } : same.startsWith('file:') ? { file: same.slice(5) } : { choice: same };
-      work.push({ beat, pick: { ...p, ...from } });
+      // Another length, fit or label is not another moment: stay where the clip already starts.
+      const { trim, kind } = beat.asset!;
+      const stay = kind !== 'image' && p.start === undefined && p.end === undefined ? { start: trim.start, ...(p.hold === undefined ? { end: trim.end } : {}) } : {};
+      work.push({ beat, pick: { ...p, ...stay, ...from } });
     } else work.push({ beat, pick: p });
   }
 

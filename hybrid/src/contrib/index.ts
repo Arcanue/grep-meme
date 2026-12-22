@@ -65,8 +65,16 @@ export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; de
     if (entry.source.url) {
       const bin = await findYtdlp();
       const r = await run(bin, [...ytdlpBaseArgs(), '--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], { timeoutMs: 60_000 });
-      if (r.code === 0) return { ok: true, detail: `url ok: ${r.stdout.trim().slice(0, 120)}` };
-      if (!entry.source.search) return { ok: false, detail: `url failed: ${r.stderr.trim().split('\n').at(-1)}` };
+      if (r.code === 0) {
+        const length = Number.parseFloat(r.stdout);
+        if (Math.max(entry.source.start ?? 0, (entry.source.end ?? 0) - 0.5) > length) return { ok: false, detail: `pinned window ends at ${entry.source.end}s, but the video is ${length}s long` };
+        return { ok: true, detail: `url ok: ${r.stdout.trim().slice(0, 120)}` };
+      }
+      const why = r.stderr.trim().split('\n').at(-1) ?? '';
+      if (!entry.source.search) return { ok: false, detail: `url failed: ${why}` };
+      // The search would hide a dead pin. A sign-in or rate-limit page only means it could not be checked from here.
+      if (/unavailable|private video|removed|terminated|no longer available|does not exist/i.test(why)) return { ok: false, detail: `the pinned video is gone, pin another one: ${why.slice(0, 160)}` };
+      return { ok: true, detail: `the pin could not be checked from here: ${why.slice(0, 160)}` };
     }
     const max = entry.source.max_duration ?? (entry.kind === 'sfx' ? 30 : 90);
     const c = await ytSearchDeep(entry.source.search!, max);
@@ -187,6 +195,8 @@ export function validateDir(dir: string): ValidateReport {
     if (seen.has(entry.id)) errors.push({ file: rel, message: `duplicate id "${entry.id}" (also in ${seen.get(entry.id)})` });
     seen.set(entry.id, rel);
     if (!entry.source.search && entry.source.url && !directPicture(entry)) warnings.push({ file: rel, message: 'pinned url without a search fallback — add source.search so link rot can self-heal' });
+    if (entry.source.start !== undefined && !entry.source.url) warnings.push({ file: rel, message: 'start/end without a pinned url: they only apply to one video' });
+    if (!entry.source.url) warnings.push({ file: rel, message: 'no pinned video: the search can fetch the wrong upload' });
     entries.push({ e: entry, file: rel });
   }
   for (let i = 0; i < entries.length; i++) {
