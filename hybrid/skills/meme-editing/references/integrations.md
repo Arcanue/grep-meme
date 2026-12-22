@@ -1,69 +1,52 @@
-# Placing memes in common editing stacks
+# Working with the tool that makes the video
 
-Snippets for placing a fetched meme. The paths come from `fetch_meme` / `prepare_meme` results.
+grep-meme adds the memes; something else usually makes the film. Whichever it is, the order is the same:
+
+1. The film gets a script, a voice-over or a draft render.
+2. `read_video` reads that. Its times are the film's times.
+3. Beats are cast, picked and confirmed.
+4. `place_memes` writes the result in the film's own format.
+5. The film is rendered with its own tool, and `place_memes {review_file}` checks the outcome.
+
+Read the film again if its timing changes. Beats stay attached to their lines, not to seconds, so they move with it.
 
 ## Remotion
 
-Fetch into `public/memes/` (`dest_dir: "<project>/public/memes"`) and reference it with `staticFile`.
+- `dir`: `<project>/public/memes`. `video`: a draft render of the composition, not the raw recording. Memes are levelled against what you read, and Remotion plays mono recordings 3 dB quieter than other players do.
+- `place_memes {export: ["remotion"]}` writes `src/MemeTrack.tsx` (or into `code_dir`). Wrap the finished composition in it:
 
 ```tsx
-import { AbsoluteFill, Audio, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
+import { MEME_TRACK_FRAMES, MemeTrack } from './MemeTrack';
 
-export const PunchlineReaction: React.FC<{ at: number }> = ({ at }) => {
-  const { fps } = useVideoConfig();
-  return (
-    <>
-      {/* SFX lands 2 frames before the visual it accents */}
-      <Sequence from={at - 2} durationInFrames={Math.round(0.8 * fps)}>
-        <Audio src={staticFile('memes/vine-boom.mp3')} volume={0.9} />
-      </Sequence>
+const WithMemes: React.FC = () => (
+  <MemeTrack>
+    <MyVideo />
+  </MemeTrack>
+);
 
-      {/* Full-frame reaction clip, cut right on the beat */}
-      <Sequence from={at} durationInFrames={Math.round(2.2 * fps)}>
-        <AbsoluteFill>
-          <OffthreadVideo src={staticFile('memes/kuch-toh-gadbad-hai-daya.mp4')} />
-        </AbsoluteFill>
-      </Sequence>
-
-      {/* Transparent sticker/green-screen overlay (webm VP9 alpha from prepare_meme chroma_key) */}
-      <Sequence from={at + 10} durationInFrames={Math.round(3 * fps)}>
-        <AbsoluteFill style={{ justifyContent: 'flex-start', alignItems: 'flex-end', padding: '8%' }}>
-          <OffthreadVideo src={staticFile('memes/tbc-alpha.webm')} transparent style={{ width: '45%' }} />
-        </AbsoluteFill>
-      </Sequence>
-    </>
-  );
-};
+<Composition id="with-memes" component={WithMemes} durationInFrames={MEME_TRACK_FRAMES} fps={30} width={1080} height={1920} />;
 ```
 
-- `OffthreadVideo` needs `transparent` to keep the alpha channel of VP9 webm files.
-- Duck the main track while meme audio plays. Use a `volume` callback on the main `<Audio>`/`<OffthreadVideo>`, e.g. `volume={(f) => (f >= at && f < at + dur ? 0.3 : 1)}`, or interpolate for smooth 4–6 frame ramps.
-- A punch-in zoom is `transform: scale(interpolate(frame, [at, at + 3, at + 12, at + 15], [1, 1.2, 1.2, 1]))` on the speaker layer.
-- Use the `duration` from `fetch_meme` to set `durationInFrames = Math.round(duration * fps)`.
+- `MemeTrack` holds the film while a clip plays, zooms, and lays clips, stickers and sounds on top. Nothing inside `MyVideo` has to move.
+- So that memes playing over speech can be heard, give the film's own sound the exported volume: call `const duck = useMemeDuck()` in the component that plays it and set `<OffthreadVideo volume={duck} … />` or `<Audio volume={duck} … />`. If it already has a volume, multiply the two.
+- `fps` must be the same as in the plan.
 
-## HyperFrames (HTML → video)
+## HyperFrames
 
-Copy the file into the composition's assets with `dest_dir`. Add it as a timed `<video>`/`<audio>` element following the HyperFrames skill's clip-timing contract. Transparent webm works as a `<video>` overlay in Chromium-based renderers.
+- `dir`: `<project>/assets/memes`. `video`: a draft render.
+- `place_memes {export: ["hyperframes"]}` writes `memes.html` in the same folder: timed `<video>` and `<audio>` clips to paste into the root composition.
+- Comments at the top give the new `data-duration`, and say from which point everything else moves later when the film pauses for a clip. If the film is one piece of footage, the split version is there to copy.
+- Punch-ins come as timeline lines. They scale a wrapper inside the clip, not the clip itself.
+- Run the HyperFrames check after pasting.
 
-## Plain ffmpeg
+## A video file
 
-Overlay a transparent meme in the top-right from t=5s to t=8s, mix its audio and duck the main audio:
+`place_memes {render: "draft"}`, look, then `render: "final"`. The result is `<video>.memes.mp4` next to the original, which is never changed.
 
-```bash
-ffmpeg -i main.mp4 -c:v libvpx-vp9 -i meme.webm -filter_complex "
-  [1:v]scale=iw*0.45:-1,setpts=PTS-STARTPTS+5/TB[m];
-  [0:v][m]overlay=x=W-w-W*0.08:y=H*0.08:enable='between(t,5,8)':eof_action=pass[v];
-  [1:a]adelay=5000|5000,volume=0.9[ma];
-  [0:a]volume='if(between(t,5,8),0.3,1)':eval=frame[da];
-  [da][ma]amix=inputs=2:duration=first:normalize=0[a]" \
-  -map "[v]" -map "[a]" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac out.mp4
-```
+## Premiere, Final Cut, DaVinci Resolve
 
-(`-c:v libvpx-vp9` before the webm input keeps its alpha channel.)
+`cues.md` lists every cue with timecodes, files, levels and positions. These editors don't read transparent webm reliably: convert overlays with `prepare_meme {input, format: "mov"}` (ProRes 4444).
 
-A hard cut to a full-frame reaction clip between two segments: normalise both clips to the same size, fps and audio rate (`prepare_meme` with `aspect`, `fps`, `loudnorm`), then use the concat demuxer.
+## Anything else
 
-## Premiere Pro / Final Cut / DaVinci Resolve
-
-- These NLEs don't import VP9 alpha webm reliably. Use `prepare_meme` with `chroma_key: "auto", format: "mov"` to get ProRes 4444 with alpha.
-- Normalise loudness with `loudnorm: true` so meme audio sits near −16 LUFS like most dialogue mixes.
+Any tool that can place a file at a time can use `cues.md`. For a single clip without a plan, `fetch_meme` and `prepare_meme` give a finished file and its length.

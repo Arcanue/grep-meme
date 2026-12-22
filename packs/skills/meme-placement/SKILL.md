@@ -1,12 +1,17 @@
 ---
 name: meme-placement
-description: Place memes well in video edits using the grep-meme-packs MCP tools — finding the right reaction clip, sticker, GIF or meme sound from offline packs, fetching it into a Remotion / HyperFrames / ffmpeg project, keying green screens, and timing, sizing and mixing it so it lands. Use when a video, short, reel, explainer or launch film needs a meme, reaction, sound effect or sticker, or when the user asks for "add a meme", "reaction clip", "vine boom", "bruh sound", "arre bhai", Indian/Hinglish memes, or meme SFX.
+description: Place memes well in video edits using the grep-meme-packs MCP tools — finding the right reaction clip, sticker, GIF or meme sound from offline packs, fetching it into a Remotion / HyperFrames / ffmpeg project, keying green screens, and timing, sizing and mixing it so it lands. Use when a video, short, reel, explainer or launch film needs a meme, reaction, sound effect or sticker, or when the user asks for "add a meme", "reaction clip", "vine boom", "bruh sound" or meme SFX, in any language.
 ---
 
 # Placing memes from grep-meme-packs
 
 A meme is a punchline. One well-timed meme beats five random ones. Your job is to pick the
 moment, pick the asset, and make it land: on the beat, at the right size, at the right loudness.
+
+**If the `grep-meme` plugin is installed too** (you have `read_video` and `place_memes`), use its
+`meme-editing` skill for memes in a video. It searches the packs installed here (sources `packs`) and
+works out timing, levels and positions itself. Use this skill for installing packs, and for placing
+memes by hand when those tools are missing.
 
 ## 1. Find the moment first
 
@@ -25,15 +30,15 @@ prefer subtle SFX over clips.
 ```
 search_clips  { query: "awkward silence", kinds: ["clip","sfx"], length: "short" }
 semantic_search { query: "when nobody laughs at your joke" }
-trending_clips { region: "IN" }          # curated picks, e.g. Indian memes
+trending_clips { region: "BR" }          # curated picks for one country; leave out for all
 similar_clips { id: "pack:starter/crickets" }
 ```
 
-- Query with a **quote, moment or vibe in 2–6 words**. Hinglish works ("arre bhai", "jugaad").
+- Query with a **quote, moment or vibe in 2–6 words**. Any language works, typed the way people type it.
 - Start with `search_clips`: it matches words and meaning. Switch to `semantic_search` when it latches
   onto a literal word in a *situation* you described.
 - Filters: `kinds` (clip/gif/sticker/sfx/image), `length` (short <5 s, medium 5–15 s, long),
-  `language: "hi"`, `region: "IN"`, `transparent: true` for overlays, `has_audio`.
+  `language: "es"`, `region: "MX"` (only when the video targets one audience), `transparent: true` for overlays, `has_audio`.
 - **Always `preview_clip` before using** a visual asset: you get a contact sheet
   (stickers over a checkerboard, so you can see the alpha) or a waveform for sounds.
 - Nothing installed? `list_packs` then `install_pack { name: "starter" }`.
@@ -100,7 +105,7 @@ export const MemeBeat: React.FC<{ at: number }> = ({ at }) => {
       </Sequence>
       {/* transparent sticker overlay (VP9 alpha webm needs `transparent`) */}
       <Sequence from={from + 10} durationInFrames={Math.round(1.5 * fps)}>
-        <AbsoluteFill style={{ alignItems: 'flex-end', justifyContent: 'flex-start', padding: 80 }}>
+        <AbsoluteFill style={{ alignItems: 'flex-end', justifyContent: 'flex-start', padding: '8%' }}>
           <OffthreadVideo src={staticFile('memes/bruh-sticker.webm')} transparent muted style={{ width: '35%' }} />
         </AbsoluteFill>
       </Sequence>

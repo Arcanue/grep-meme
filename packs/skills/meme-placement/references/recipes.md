@@ -17,12 +17,12 @@ Safari doesn't play VP9 alpha. For Safari or Apple tooling export `mov` (ProRes 
 
 ## ffmpeg only
 
-Overlay a keyed sticker at 30 % of a 1920-wide frame (576 px) on the top-right from 3.0 to 4.5 s, with its sound 50 ms early:
+Overlay a keyed sticker at 30 % of a 1920-wide frame (576 px) on the top-right, 8 % from the edges, from 3.0 to 4.5 s, with its sound 50 ms early:
 
 ```bash
 ffmpeg -i main.mp4 -c:v libvpx-vp9 -i public/memes/bruh-sticker.webm -i public/memes/ba-dum-tss.mp3 \
   -filter_complex "[1:v]scale=576:-1,setpts=PTS+3/TB[s];\
-[0:v][s]overlay=W-w-80:80:enable='between(t,3,4.5)':eof_action=pass[v];\
+[0:v][s]overlay=W-w-W*0.08:H*0.08:enable='between(t,3,4.5)':eof_action=pass[v];\
 [2:a]adelay=2950|2950,volume=0.8[sfx];[0:a]volume='if(between(t,3,4.5),0.35,1)':eval=frame[vo];\
 [vo][sfx]amix=inputs=2:normalize=0[a]" \
   -map "[v]" -map "[a]" -c:v libx264 -crf 18 -c:a aac out.mp4

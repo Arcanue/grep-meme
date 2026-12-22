@@ -1,69 +1,92 @@
 ---
 name: meme-editing
-description: Add memes to video edits the way a good human editor would. Covers reaction clips with audio, GIFs, transparent stickers, meme sound effects (vine boom, bruh, Indian SFX) and meme templates, including Indian/Hinglish memes (CID, Hera Pheri, Jethalal, Pushpa…). Use when making or editing a video, reel, short, explainer or motion graphic (Remotion, HyperFrames, ffmpeg, Premiere/DaVinci) that should be funny or have memes in it, or when the user asks for memes, reaction clips, meme sounds or GIFs.
-when_to_use: The user is editing or generating a video and wants humour, reactions, meme moments or meme sound effects, or names a specific meme. Also when asked to find a meme/GIF/sticker/sound for a moment. Not for a request that only says a video feels generic or AI-made, with no mention of memes or humour.
+description: Put memes into a video the way a good human editor would, in any language or culture. Reads the video or script, finds the moments that deserve a reaction, casts reaction clips, stickers, GIFs, meme sounds and punch-ins, checks them by eye, and places them to the frame in Remotion, HyperFrames, ffmpeg, Premiere, Final Cut or DaVinci. Use when making or editing a video, reel, short, explainer or launch film that should be funny or have memes in it, or when the user asks for memes, reaction clips, meme sounds or GIFs.
+when_to_use: The user is editing or generating a video and wants humour, reactions, meme moments or meme sound effects, or names a specific meme. Also when asked to find a meme, GIF, sticker or sound for a moment. Not for a request that only says a video feels generic or AI-made, with no mention of memes or humour.
 ---
 
 # Meme editing with grep-meme
 
-You have the `grep-meme` MCP tools. They find memes in a curated community index (with quotes, moods and usage notes) and in live sources (KLIPY, YouTube, Myinstants, Freesound, Imgflip). Everything is fetched to the user's machine, ready to drop into the edit.
+You make the jokes; the tools do the arithmetic. They measure the video, search, download, trim, level, time and position. What they can't do is know what is funny, so that is where your effort goes.
 
-## Workflow
+Two jobs come up:
 
-1. **Find the moments first, then the memes.** Read the script or transcript, or watch the edit. Mark the beats that deserve a reaction, such as a punchline, a fail, a reveal or an awkward pause. Not every line needs a meme; how many to use depends on the style (see **Density** below).
-2. **Search per moment** with `search_memes`. Use a short query of 2–6 words that describes the *moment or vibe*, not the topic:
-   - "awkward silence after joke", "something is fishy", "same bug again", "epic fail ending", "who did this"
-   - Direct quotes and names also work: "kuch toh gadbad hai", "utha le re baba", "vine boom", "emotional damage"
-   - Filters:
-     - `kinds: ["clip"]` for reaction video with audio, `["sfx"]` for sounds, `["sticker"]` for transparent overlays, `["gif"]`, or `["image"]` for templates.
-     - `language: "hi"` / `region: "IN"` for an Indian audience. Match the audience's language: Hinglish creators → Indian memes; global audience → global memes.
-3. **Narrow it down.** Index results include `quote`, `mood` and `description`, so prefer them when they match. `preview_meme {id}` helps compare candidates, but for index and YouTube results it shows only the thumbnail.
-4. **Fetch into the project** with `fetch_meme {id, dest_dir}`:
-   - Remotion: `dest_dir: "<project>/public/memes"`, then reference it with `staticFile("memes/<file>")`.
-   - Other projects: their assets folder. Use `start`/`end` to trim long sources to the exact beat.
-   - Defaults: clip/gif → mp4, sticker → webm with alpha, sfx → mp3, image → original format.
-   - Then call `preview_meme {path}` on the downloaded file; it returns frames you can see. An index entry describes the intended meme, but its video is picked by a YouTube search at fetch time and can be a parody or another scene. Check that it's the right moment, that there's no watermark or burned-in channel logo you don't want, and that the aspect ratio fits. Sounds have no preview: go by title and duration.
-5. **Prepare** with `prepare_meme` when needed:
-   - Green-screen template (`green_screen: true`): `chroma_key: "auto"`. This gives webm (VP9 alpha) for web/Remotion, or `format: "mov"` for ProRes 4444 in Premiere, Final Cut or DaVinci.
-   - Letterboxed or black bars: `auto_crop: true`.
-   - Vertical video: `aspect: "9:16"` (`fit: "cover"` fills, `"contain"` pads).
-   - Loudness: `loudnorm: true` so the meme doesn't blast or vanish. Then set its level against the voice in the timeline or mix. `volume_db` runs before `loudnorm`, which mostly cancels it, so use `volume_db` only on its own.
-   - Trim and pace: `start`/`end`, `speed`, `fade_in`/`fade_out`.
-6. **Place it** using the timing rules below and the integration notes in [references/integrations.md](references/integrations.md).
-7. **Credit** the `attribution` the tools return in the description or credits when publishing, and remind the user that meme clips are third-party media (commentary and parody use).
+- **Memes in a video**: the five steps below.
+- **Just find one meme**: `search_memes` → `fetch_meme {id, dest_dir}` → `preview_meme {path}` to see that it's the right one → `prepare_meme` if it needs keying, cropping or trimming. Stop there.
 
-## Timing rules that make memes land
+If another skill is making the video (HyperFrames, Remotion, a launch film, an explainer), it stays in charge of the film. Bring the memes in once the script or a draft render exists, and hand the result back in its format. See [references/integrations.md](references/integrations.md).
 
-- **Cut on the beat, not after it.** A reaction clip starts within 0–4 frames after the punchline ends. A slow cut kills the joke.
-- **SFX hit 1–2 frames *before* the visual** they accent (a vine boom on a stare, a bonk on an impact). Audio arriving slightly early reads as "in sync".
-- **Short is funny.** Reaction clips run 1–3 seconds and SFX under 1 second. Trim to the exact syllable or face with `start`/`end`.
-- **Punch-in + boom.** The classic emphasis is a 110–130% zoom on the speaker's face plus a vine boom or taco bell bong for 8–15 frames, then snap back.
-- **Freeze frame + record scratch** ("yep, that's me") opens a story. **To Be Continued** or **Directed by Robert B. Weide** closes a fail. These are endings, so cut out right after.
-- **Duck the main audio** by 8–12 dB while meme audio plays. Never let two voices talk over each other.
-- **Density:** shorts and reels take a meme every 3–8 seconds if the style is chaotic, otherwise 1–2 per short. For long-form, 1 per 30–90 seconds. Vary the types (clip → SFX → sticker) so it doesn't feel formulaic.
-- **Never cover captions or the speaker's face** with stickers. Use a free corner, at least 8% from the edges, and on 9:16 avoid the bottom 20%, where captions and app buttons sit.
-- **Don't explain the joke.** No text that restates what the meme already says.
-- If a joke is weak, a meme won't save it. Skip that spot.
+## The five steps
 
-## Picking the right meme
+One folder, `dir`, holds the plan (`meme-plan.json`) and the finished clips. Use `<project>/public/memes` for Remotion, `<project>/assets/memes` for HyperFrames, and any folder next to the video otherwise.
 
-| Moment | Try |
-|---|---|
-| Suspicious / doesn't add up | `cid-kuch-toh-gadbad-hai`, "among us sus", side-eye |
-| Fail / it broke | "directed by robert b weide", "coffin dance", "mission failed", "moye moye", "windows xp error" |
-| Awkward pause | "crickets", "jim looks at camera", "ight imma head out" |
-| Shock / reveal | "vine boom", "dun dun dun", "indian serial dramatic zoom", "jethalal shocked", "are baap re" |
-| Too good to be true / scam | "25 din mein paisa double" |
-| Frustration | "utha le re baba", "control uday control", "ye dukh kahe khatam nahi hota" |
-| Win / flex | "crab rave", "leonardo dicaprio cheers", "gigachad", "pushpa jhukega nahi" |
-| Same problem again | "ah shit here we go again" |
-| Let's start / lock in | "jesse we need to cook", "daya darwaza tod do" |
+### 1. Read: `read_video {dir, video}`
 
-These are starting points: `search_memes` with the vibe will surface more, including live trending results (`trending_memes` with `region: "IN"` for what's hot in India right now).
+You get numbered lines with times, the quiet after each, cuts, loud moments, frames, and how many memes a video of this length can carry.
 
-## Troubleshooting
+- Pass `transcript` if there is one (SRT, VTT, Whisper, ElevenLabs or Remotion JSON). It beats speech recognition, above all for names, slang and mixed languages. Hindi in particular may be transcribed in Urdu script.
+- No recording yet? Pass `script`. You can cast and pick now; run `read_video` again on the recording before placing.
+- Set `purpose: "commercial"` for ads, sponsored and brand videos. Ask if you can't tell: most famous memes are clips from films and shows that nobody has cleared.
 
-- **Nothing found:** shorten the query, describe the emotion instead of the content, or drop the filters. `list_sources` shows which sources are on. A free KLIPY key adds GIFs, stickers and clips.
-- **Wrong video picked for an index meme:** preview it. Fetch a specific `youtube:<id>` result from `search_memes` with `sources: ["youtube"]`, or pass `url` with `start`/`end`.
-- **Green fringe after keying:** raise `similarity` to 0.18–0.25. If edges look chewed, lower `blend`.
-- **Found a great meme that isn't in the index?** `add_meme_to_index` saves it for next time. See the `add-meme` skill to contribute it upstream.
+### 2. Write the beats
+
+This step has no tool. Read the lines as an audience would, and write down the few moments where they would react. For each one: what just happened, and what the reaction says about it.
+
+A beat is worth a meme when the meme **adds** something: it says what the speaker is too polite to say, deflates a boast, or gives the audience a second to enjoy a fail. Look for
+
+- a claim the audience doesn't believe,
+- a plan that is about to go wrong, or just did,
+- a pause that is already awkward,
+- a number, reveal or name that deserves a hit.
+
+Skip a line when the meme would only illustrate it (someone says "money", money rains), when the line is already the joke, or when the subject is somebody's pain. If nothing in the video earns a meme, say so.
+
+Then give each beat the lightest role that works:
+
+| Role | What it does | Good for |
+|---|---|---|
+| `zoom` | punch in on the video itself | emphasis; no clip, no rights question |
+| `sound` | one hit under the picture | stings, booms, small fails |
+| `overlay` | sticker or GIF on top | a comment while the talk goes on |
+| `cutaway` | a clip fills the screen | the one or two biggest laughs |
+
+Vary them. A `zoom` and a `sound` on the same word count as one moment, and that is the cheapest strong joke there is. End on a cutaway, never two in a row.
+
+### 3. Cast: `cast_memes {dir, beats}`
+
+Send every beat in one call. `moment` is what candidates are judged against, so write the situation and the attitude: "she calls the outage a feature; nobody believes her", not "funny outage". In `queries`, try different angles: a quote, a named meme, a feeling.
+
+Match the memes to the people watching. The tool follows the video's language; you know more than that. A quote only lands with people who know where it's from, so for a mixed or unknown audience choose faces, sounds and situations over dialogue. Set `region` when the video is for one country.
+
+Choose by how well the clip answers the moment. The score is a hint, and a `pack:` or confirmed clip is a safer bet than an equal one from a search.
+
+### 4. Pick and look: `pick_memes {dir, picks}`
+
+Everything is downloaded, cut to its strongest moment and fitted to the video. **Look at the frames.** Index entries and searches describe a meme; the video behind them can be a parody, another scene or a talking head explaining it. For each clip ask:
+
+- Is this the moment you meant, starting where it should?
+- Is it free of watermarks, channel logos and captions that fight with the video?
+- Does it read in two seconds at this size?
+
+Then `confirm` or `reject` with a reason. Rejections are remembered and replaced; confirmations are kept for the next video. You can't hear, so for sounds and spoken clips go by the title, the length and what speech recognition heard, and tell the user which ones they should listen to.
+
+### 5. Place: `place_memes {dir, export, render}`
+
+`export: ["remotion"]` or `["hyperframes"]` when the film is made in code; `render: "draft"` for a plain video file, then `"final"`. Errors stop it. Warnings are your call: fix them, or keep the choice and tell the user why.
+
+Look at the review picture. Each row is a beat: just before, during, just after. The reaction should not be on screen before the line it reacts to has finished, and nothing should cover a face or a caption. If you rendered the film elsewhere, pass that file as `review_file` and check it the same way.
+
+Change something by editing the beat or the pick and placing again. Generated files are overwritten, so never edit them by hand.
+
+## Handing over
+
+Tell the user where each meme lands and why it's there, in a line each. Pass on the credits from `cues.md`. Say plainly which clips are third-party material, and what you could not check by ear.
+
+## When something goes wrong
+
+- **Nothing fits:** describe the feeling instead of the content, or change the role. A `zoom` or `sound` often does the job of the clip you can't find.
+- **Right meme, wrong part:** pick again with `start` and `end`, in seconds of the source.
+- **Right meme, bad upload:** reject it, or pass a better `url`.
+- **Green edges:** `prepare_meme` with `similarity` 0.18–0.25, then pick the result with `file`.
+- **Too many memes:** remove the weakest with `cast_memes {dir, remove: [...]}`. That usually makes the others funnier.
+- **Few results at all:** `list_sources` shows what is switched on. A free KLIPY key adds GIFs, stickers and clips.
+- **A great meme is missing from the index:** the `add-meme` skill saves it.
