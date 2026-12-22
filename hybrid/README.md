@@ -1,6 +1,6 @@
 # grep-meme
 
-**Memes for AI video editing.** A local MCP server and Claude Code plugin that reads your video (or the script, voice-over or scenes of one you are still making), finds memes for the moments that deserve one, and places them to the frame: reaction clips (with audio), GIFs, transparent stickers, meme sounds and punch-ins. It follows the language of your video. The curated index has global, anime and Indian memes so far, and [grows by pull request](#contributing-memes).
+**Memes for AI video editing.** A local MCP server and Claude Code plugin that reads your video (or the script, voice-over or scenes of one you are still making), finds memes for the moments that deserve one, and places them to the frame: reaction clips (with audio), GIFs, transparent stickers, cut-out pictures with labels, meme sounds and punch-ins. It follows the language of your video. The curated index has global, anime and Indian memes so far, and [grows by pull request](#contributing-memes).
 
 It's a free, open-source alternative to hosted meme-clip services. There are no watermarks, no daily caps and no account. It works with Claude Code, Codex, Cursor, Gemini CLI, VS Code and any other MCP client.
 
@@ -24,13 +24,14 @@ The [main README](../README.md#how-it-works) goes through it step by step.
 |---|---|
 | **Reads video** | Offline speech recognition in any language (Whisper base, about 80 MB, downloaded once), snapped to measured pauses. Or your own SRT, VTT or JSON transcript. |
 | **Places memes** | Frame-exact timing, levels matched to the voice, ducking, safe areas, a limit on how many, and a check for mistakes. Exports to Remotion, HyperFrames, mp4 or a cue sheet. |
+| **Cuts out and labels** | Still pictures lose their background on your machine: drawings by arithmetic, photos with a small model (about 45 MB, downloaded once). Labels work in any script. |
 | **Remembers** | Clips you rejected never come back for that meme. Clips you confirmed are reused. |
-| **Community index** | Curated YAML entries with quote, description, moods, language and region. They hold **recipes, not media**: a YouTube search query and/or a pinned URL with start/end. |
+| **Community index** | Curated YAML entries with quote, description, moods, language and region. They hold **recipes, not media**: a YouTube search query and/or a pinned URL with start/end, or the link of a picture. |
 | **Semantic search** | Offline embeddings (`gte-small`, about 34 MB, downloaded once) fused with keyword search. Ask for a *vibe* ("awkward silence after a bad joke") or a quote ("here we go again"). |
 | **Media packs** | Anything installed with [grep-meme-packs](../packs) is searched too, with its license and takedowns. |
 | **Live sources** | KLIPY (GIFs, stickers, clips, memes; free key), YouTube via yt-dlp, Myinstants (meme soundboard), Freesound (CC sounds; free key), Imgflip (templates). GIPHY and Tenor are opt-in. |
 | **Fetch** | yt-dlp with exact `start`/`end` trims, direct API downloads and a local cache. Copies straight into your project (`public/memes`). |
-| **Prepare** | ffmpeg: auto green/blue-screen keying → webm VP9 alpha or ProRes 4444 mov, black-bar removal, 9:16/1:1/16:9 crop, loudness (−16 LUFS), speed, fades, gif/mp3 export. |
+| **Prepare** | ffmpeg: auto green/blue-screen keying → webm VP9 alpha or ProRes 4444 mov, still-picture cut-outs, labels, black-bar removal, 9:16/1:1/16:9 crop, loudness (−16 LUFS), speed, fades, gif/mp3 export. |
 | **Preview** | Contact-sheet images so the agent can *see* a meme before using it. |
 | **Skills** | `meme-editing` teaches which moments deserve a meme and how to work alongside a video skill. `add-meme` handles contributing. |
 
@@ -78,9 +79,9 @@ For memes in a video. All four share the plan in `dir`:
 
 | Tool | What it does |
 |---|---|
-| `read_video` | Lines with times, the quiet after each, cuts, loud moments, loudness, a filmstrip, and how many memes fit. Before there is a video, takes a `script`, a voice-over or `scenes`. Also takes `transcript`, `language`, `region`, `style` (dry, balanced, chaotic) and `purpose` (`commercial` offers only cleared memes). |
+| `read_video` | Lines with times, the quiet after each, cuts, loud moments, loudness, a filmstrip, and how many memes fit. Before there is a video, takes a `script`, a voice-over or `scenes`. Also takes `transcript`, `language`, `region`, `style` (dry, balanced, chaotic, or narrated for a quick voice-over covered in pictures) and `purpose` (`commercial` offers only cleared memes). |
 | `cast_memes` | Candidates for every beat in one call, with reasons and a picture. |
-| `pick_memes` | Prepares choices and shows their frames. Then `confirm` or `reject`. Also takes your own `file` or a `url`. |
+| `pick_memes` | Prepares choices and shows their frames. Then `confirm` or `reject`. Also takes your own `file` or a `url`, a `label` to draw on the meme, and `cutout`. |
 | `place_memes` | Checks the plan, writes `cues.md`, `export`s to Remotion or HyperFrames, or `render`s an mp4 next to the original. |
 
 For a single meme:
@@ -92,7 +93,7 @@ For a single meme:
 | `get_meme` | Full details: renditions, recipe, attribution. |
 | `preview_meme` | Returns an image (4-frame contact sheet or thumbnail) for an id or a local file. |
 | `fetch_meme` | Download to cache and copy into `dest_dir`. Supports `format`, `start`/`end` and `max_height`. Video results are always H.264/AAC mp4 (plays in any default player; other codecs are re-encoded) and come with an audio-only `.mp3` next to them (`audioPath`; pass `audio: false` to skip). Also accepts any `url` yt-dlp supports. |
-| `prepare_meme` | ffmpeg pipeline: `chroma_key`, `auto_crop`, `aspect`/`fit` (cover, contain, blur), `start`/`end`, `speed`, `loudnorm`, `volume_db`, `mute`, `fade_in`/`fade_out`, `format`. |
+| `prepare_meme` | ffmpeg pipeline: `chroma_key`, `cutout`, `label`, `auto_crop`, `aspect`/`fit` (cover, contain, blur), `start`/`end`, `speed`, `loudnorm`, `volume_db`, `mute`, `fade_in`/`fade_out`, `format`. |
 | `list_sources` | Which sources are on, how to enable the rest, and binary status. |
 | `add_meme_to_index` | Save a recipe to your personal index, or to a repo clone for a PR. |
 
@@ -115,6 +116,7 @@ npx grep-meme fetch index:hera-pheri-utha-le-re-baba --dest ./public/memes
 npx grep-meme fetch "https://www.youtube.com/shorts/…" --start 2 --end 5.5
 npx grep-meme prep ./public/memes/to-be-continued.mp4 --key auto --format mov
 npx grep-meme prep clip.mp4 --aspect 9:16 --crop --loudnorm
+npx grep-meme prep face.jpg --cutout --label "THE INTERN" --format png
 npx grep-meme doctor
 ```
 
@@ -133,6 +135,8 @@ npx grep-meme doctor
 | `GREP_MEME_ASR_MODEL` | `onnx-community/whisper-base_timestamped` | A larger Whisper with word timestamps is slower and more accurate |
 | `GREP_MEME_SEMANTIC` | `1` | `0` = keyword search only (no model download) |
 | `GREP_MEME_EMBED_MODEL` | `Xenova/gte-small` | Any transformers.js feature-extraction model |
+| `GREP_MEME_CUTOUT` | `1` | `0` = no cut-out model; drawings on a plain background still work |
+| `GREP_MEME_CUTOUT_MODEL` / `_DTYPE` | `onnx-community/ormbg-ONNX` / `uint8` | `onnx-community/BiRefNet_lite-ONNX` with `fp16` cuts finer, but takes about 10x longer and several GB of memory |
 | `GREP_MEME_INDEX_DIRS` | – | Extra index folders (team or private collections) |
 | `GREP_MEME_YTDLP` / `GREP_MEME_FFMPEG` | auto | Binary paths |
 

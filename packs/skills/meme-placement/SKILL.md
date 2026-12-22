@@ -25,6 +25,10 @@ Budget by style: shorts and reels take a meme every 3–8 s if the style is chao
 short. Long-form takes one per 30–90 s. Never put two back to back. In serious or brand content,
 prefer subtle SFX over clips.
 
+A quick voice-over covered in pictures (news, explainers, nobody on camera) is the exception: a
+meme every 6–12 s, muted, on the word, over the voice, which never stops for it. Two in a row are
+fine there. Put it in the empty side of the shot, and leave shots alone that people have to read.
+
 ## 2. Find the asset
 
 ```

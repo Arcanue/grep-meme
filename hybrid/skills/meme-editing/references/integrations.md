@@ -6,7 +6,7 @@ grep-meme adds the memes; something else usually makes the film. They work side 
 2. **Voice-over, or scene times.** Read again with the audio file as `video`, or with `scenes`. Now the times are real, so `place_memes` can write the code.
 3. **Build** the film around that, in its own tool.
 4. **Draft render, without memes.** Read it. Pick green-screen clips again, and they stand in the film's own picture. Place.
-5. **Draft with memes.** `place_memes {review_file}` shows every meme just before, during and after. When it looks right, show the draft or the preview to the user and ask: keep all, change some, or remove some? If the film needs their approval too, make it one question.
+5. **Draft with memes.** `place_memes {review_file}` shows every meme just before, on its first and last frame, and just after. When it looks right, show the draft or the preview to the user and ask: keep all, change some, or remove some? If the film needs their approval too, make it one question.
 6. **Final render** with its own tool.
 
 Start wherever the film is: a finished video starts at 4. Read again whenever the timing changes; beats belong to lines, not to seconds.

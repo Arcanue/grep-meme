@@ -31,12 +31,14 @@ The agent makes the jokes. The tools do the arithmetic.
 3. **Cast.** `cast_memes` searches every source for all moments at once and ranks the results together: how well they fit, the language, what worked before and what you used recently.
 4. **Pick.** `pick_memes` downloads each choice, cuts it to its best moment, fits it to your video and measures its loudness. The agent looks at real frames. Right clips are confirmed. Wrong ones are replaced and don't come back.
 5. **Place.** `place_memes` works out the exact frame, volume and position. If a clip with sound doesn't fit into a pause, the video waits for it, so two voices never have to compete.
-6. **Check.** The agent sees each meme just before, during and just after, and changes what is off.
+6. **Check.** The agent sees each meme just before, on its first and last frame, and just after, and changes what is off.
 7. **Ask.** Before the final render, you get the draft and a line per meme, and one question: keep all, change some, or remove some? Say "just do it" and it skips this.
 
 The only other thing it may ask, at the start, is whether the video is an ad and who will watch it, and only if it can't tell.
 
 Everything lives in one file, `meme-plan.json`. Memes are tied to lines rather than seconds, so they move along when you record the script or re-cut the video.
+
+For a quick voice-over covered in pictures, as in news and explainer videos, there is a style of its own, `narrated`: a meme every few seconds, silent, on the word, and the voice never stops. Still pictures lose their background and can carry a label, and the skill has a short guide for everything on screen that isn't a meme.
 
 That makes it work while a film is being made. An agent building one in HyperFrames or Remotion can cast the memes with the script, place them once the voice-over or the scene times exist, and render everything together.
 
