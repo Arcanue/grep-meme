@@ -1,0 +1,22 @@
+id: not-stonks
+title: Not Stonks
+kind: image
+description: "The mannequin-headed businessman in front of a red chart that falls. Use when the share price, the budget or the plan collapses."
+tags:
+  - stonks
+  - stocks
+  - loss
+  - crash
+  - money
+emotions:
+  - disappointed
+  - broke
+region: GLOBAL
+origin:
+  type: viral
+  name: Meme Man
+  year: 2019
+source:
+  url: https://i.imgflip.com/35a1ly.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

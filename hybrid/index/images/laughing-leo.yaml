@@ -1,0 +1,22 @@
+id: laughing-leo
+title: Laughing Leo
+kind: image
+description: "A man in a period suit holds a drink and laughs with contempt. Use for laughing at a silly request or someone's estimate."
+tags:
+  - laughing
+  - drink
+  - contempt
+  - django
+  - mocking
+emotions:
+  - amused
+  - contemptuous
+region: GLOBAL
+origin:
+  type: film
+  name: Django Unchained
+  year: 2012
+source:
+  url: https://i.imgflip.com/4acd7j.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

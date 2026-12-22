@@ -1,0 +1,23 @@
+id: hackerman
+title: Hackerman
+kind: image
+description: A hooded young man with folded arms in front of a neon grid. Use when someone feels like a genius after doing something basic on a computer.
+tags:
+  - hacker
+  - hoodie
+  - neon
+  - programming
+  - genius
+  - security
+emotions:
+  - smug
+  - proud
+region: GLOBAL
+origin:
+  type: tv
+  name: Mr. Robot
+  year: 2015
+source:
+  url: https://i.imgflip.com/1cqk49.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

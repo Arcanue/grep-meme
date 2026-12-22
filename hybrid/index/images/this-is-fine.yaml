@@ -1,0 +1,24 @@
+id: this-is-fine
+title: This Is Fine
+kind: image
+description: "A dog drinks coffee in a burning room and says this is fine. Use for ignoring an outage, a crisis or a codebase on fire."
+tags:
+  - dog
+  - fire
+  - coffee
+  - burning
+  - outage
+  - denial
+emotions:
+  - denial
+  - calm
+  - resigned
+region: GLOBAL
+origin:
+  type: viral
+  name: Gunshow
+  year: 2013
+source:
+  url: https://i.imgflip.com/wxica.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

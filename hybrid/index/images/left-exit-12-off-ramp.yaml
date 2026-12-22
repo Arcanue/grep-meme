@@ -1,0 +1,22 @@
+id: left-exit-12-off-ramp
+title: Left Exit 12 Off Ramp
+kind: image
+description: A car swerves across the road to take the exit. Use for abandoning the sensible path at the last second.
+tags:
+  - car
+  - exit
+  - highway
+  - swerve
+  - choice
+emotions:
+  - impulsive
+  - reckless
+region: GLOBAL
+origin:
+  type: viral
+  name: Left Exit 12 Off Ramp
+  year: 2013
+source:
+  url: https://i.imgflip.com/22bdq6.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

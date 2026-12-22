@@ -1,0 +1,22 @@
+id: trade-offer
+title: Trade Offer
+kind: image
+description: "A man in a suit with folded hands proposes a trade: i receive, you receive. Use for an unfair deal such as free service for all your data."
+tags:
+  - trade
+  - offer
+  - deal
+  - privacy
+  - subscription
+emotions:
+  - cunning
+  - smug
+region: GLOBAL
+origin:
+  type: viral
+  name: Trade Offer
+  year: 2021
+source:
+  url: https://i.imgflip.com/54hjww.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

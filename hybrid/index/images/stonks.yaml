@@ -1,0 +1,24 @@
+id: stonks
+title: Stonks
+kind: image
+description: A mannequin-headed man in a suit stands before a rising arrow and the word stonks. Use for a silly way of making money or a number that goes up for no good reason.
+tags:
+  - stonks
+  - stocks
+  - money
+  - profit
+  - startup
+  - investor
+emotions:
+  - proud
+  - greedy
+  - ironic
+region: GLOBAL
+origin:
+  type: viral
+  name: Meme Man
+  year: 2017
+source:
+  url: https://i.imgflip.com/3388rw.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

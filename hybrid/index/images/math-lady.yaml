@@ -1,0 +1,22 @@
+id: math-lady
+title: Math Lady
+kind: image
+description: "A blonde woman thinks hard while formulas float around her. Use for pricing nobody understands, strange logic or trying to follow an explanation."
+tags:
+  - confused
+  - maths
+  - formulas
+  - calculating
+  - pricing
+emotions:
+  - confused
+  - thinking
+region: GLOBAL
+origin:
+  type: tv
+  name: Senhora do Destino
+  year: 2004
+source:
+  url: https://i.imgflip.com/1j9mu4.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,22 @@
+id: anakin-padme-4-panel
+title: Anakin Padme 4 Panel
+kind: image
+description: "She smiles and asks a hopeful question, he says nothing, her smile fades. Use when the answer to right? is no."
+tags:
+  - star wars
+  - right
+  - silence
+  - hopeful
+  - assumption
+emotions:
+  - hopeful
+  - worried
+region: GLOBAL
+origin:
+  type: film
+  name: Attack of the Clones
+  year: 2002
+source:
+  url: https://i.imgflip.com/5c7lwq.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

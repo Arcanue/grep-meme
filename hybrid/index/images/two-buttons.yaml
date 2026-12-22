@@ -1,0 +1,22 @@
+id: two-buttons
+title: Two Buttons
+kind: image
+description: A sweating man cannot decide between two red buttons. Use for a choice where both options are bad or contradict each other.
+tags:
+  - buttons
+  - choice
+  - sweating
+  - dilemma
+  - decision
+emotions:
+  - nervous
+  - undecided
+region: GLOBAL
+origin:
+  type: viral
+  name: Daily Struggle
+  year: 2014
+source:
+  url: https://i.imgflip.com/1g8my4.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

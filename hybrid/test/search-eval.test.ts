@@ -34,6 +34,15 @@ export const EVAL: [string, string[]][] = [
   ['revenge', ['gangs-of-wasseypur-keh-ke-lenge', 'gangs-of-wasseypur-sabka-badla-lega-faizal']],
   ['shocked face', ['jethalal-shocked-reaction', 'steve-harvey-shocked', 'are-baap-re-sfx']],
   ['wait for it', ['ruko-zara-sabar-karo']],
+  // still pictures
+  ['pretending everything is fine during an outage', ['this-is-fine', 'hide-the-pain-harold', 'wojak-hiding-tears-behind-a-mask']],
+  ['coding without a clue', ['dog-at-the-computer-i-have-no-idea-what-im-doing', 'chemistry-dog-i-dont-know-what-im-doing']],
+  ['astonished by the obvious result', ['surprised-pikachu']],
+  ['build takes forever', ['mr-bean-waiting', 'waiting-skeleton']],
+  ['number goes up for no reason', ['stonks']],
+  ['excited fans of a new framework', ['two-soyjaks-pointing', 'distracted-boyfriend']],
+  ['burned out developer at night', ['doomer-wojak', 'withered-wojak']],
+  ['complaining about cloud computing', ['old-man-yells-at-cloud']],
   // direct quotes / names (keyword strength)
   ['kuch toh gadbad', ['cid-kuch-toh-gadbad-hai']],
   ['utha le re baba', ['hera-pheri-utha-le-re-baba']],

@@ -1,0 +1,22 @@
+id: mocking-spongebob
+title: Mocking Spongebob
+kind: image
+description: A cartoon sponge bends over like a chicken. Use for repeating what someone said in a silly voice.
+tags:
+  - spongebob
+  - mocking
+  - chicken
+  - repeat
+  - sarcasm
+emotions:
+  - mocking
+  - sarcastic
+region: GLOBAL
+origin:
+  type: tv
+  name: SpongeBob SquarePants
+  year: 2012
+source:
+  url: https://i.imgflip.com/1otk96.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

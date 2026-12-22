@@ -1,0 +1,23 @@
+id: npc-wojak
+title: NPC Wojak
+kind: image
+description: "A blank grey face with no expression, like a background character in a game. Use for people who repeat the same opinion, or for corporate speak."
+tags:
+  - wojak
+  - npc
+  - grey face
+  - blank
+  - robot
+  - corporate
+emotions:
+  - blank
+  - emotionless
+region: GLOBAL
+origin:
+  type: viral
+  name: NPC Wojak
+  year: 2018
+source:
+  url: https://i.imgflip.com/2jy24u.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

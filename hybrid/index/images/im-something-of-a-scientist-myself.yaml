@@ -1,0 +1,22 @@
+id: im-something-of-a-scientist-myself
+title: "I'm Something of a Scientist Myself"
+kind: image
+description: A man in a suit says he is something of a scientist himself. Use for claiming expertise after one tutorial.
+tags:
+  - scientist
+  - expert
+  - spider-man
+  - tutorial
+  - claim
+emotions:
+  - proud
+  - smug
+region: GLOBAL
+origin:
+  type: film
+  name: Spider-Man
+  year: 2002
+source:
+  url: https://i.imgflip.com/27qxmb.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -71,8 +71,12 @@ export function getIndex(reload = false) {
   return cached;
 }
 
+/** A picture that can be downloaded as it is, unlike a video page. */
+export const directPicture = (e: IndexEntry): string | undefined => (e.kind !== 'clip' && e.kind !== 'sfx' ? /\.(png|jpe?g|webp|gif)$/i.exec(e.source.url?.split('?')[0] ?? '')?.[1]?.toLowerCase().replace('jpeg', 'jpg') : undefined);
+
 export function entryToResult(e: IndexEntry): MemeResult {
-  const isYoutube = e.source.url ? /youtu\.?be/.test(e.source.url) : true;
+  const picture = directPicture(e);
+  const isYoutube = !picture && (e.source.url ? /youtu\.?be/.test(e.source.url) : true);
   return {
     id: `index:${e.id}`,
     source: 'index',
@@ -88,15 +92,19 @@ export function entryToResult(e: IndexEntry): MemeResult {
     hasAudio: e.kind === 'clip' || e.kind === 'sfx' ? true : undefined,
     duration: e.source.start !== undefined && e.source.end !== undefined ? e.source.end - e.source.start : undefined,
     pageUrl: e.source.url,
-    media: [],
-    recipe: {
-      url: e.source.url,
-      search: e.source.search,
-      maxDuration: e.source.max_duration,
-      start: e.source.start,
-      end: e.source.end,
-      greenScreen: e.source.green_screen,
-    },
+    ...(picture
+      ? { previewUrl: e.source.url, media: [{ url: e.source.url!, format: picture, quality: 'hd' as const }] }
+      : {
+          media: [],
+          recipe: {
+            url: e.source.url,
+            search: e.source.search,
+            maxDuration: e.source.max_duration,
+            start: e.source.start,
+            end: e.source.end,
+            greenScreen: e.source.green_screen,
+          },
+        }),
     attribution: e.origin?.name
       ? `${e.origin.name}${e.origin.year ? ` (${e.origin.year})` : ''}${isYoutube ? ' — fetched from YouTube' : ''}`
       : undefined,

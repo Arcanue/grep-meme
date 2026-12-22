@@ -1,8 +1,8 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { stringify } from 'yaml';
-import { ensureDir, paths } from '../config.ts';
-import { loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
+import { USER_AGENT, ensureDir, paths } from '../config.ts';
+import { directPicture, loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
 import { IndexEntrySchema, KIND_DIRS, type IndexEntry, type IndexEntryInput } from '../index/schema.ts';
 import { scoreCandidate, weakTitle, ytSearchDeep } from '../providers/youtube.ts';
 import { mapLimit, overlap, slugify } from '../util.ts';
@@ -57,6 +57,11 @@ export function findDuplicates(entry: IndexEntry, existing: IndexEntry[]): AddRe
 /** Check that an entry's source still yields media: pinned URL exists, or search returns a short candidate. */
 export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; detail: string }> {
   try {
+    if (directPicture(entry)) {
+      const r = await fetch(entry.source.url!, { method: 'HEAD', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(20_000) });
+      const type = r.headers.get('content-type') ?? '';
+      return r.ok && type.startsWith('image/') ? { ok: true, detail: `picture ok: ${type}` } : { ok: false, detail: `picture failed: HTTP ${r.status} ${type}` };
+    }
     if (entry.source.url) {
       const bin = await findYtdlp();
       const r = await run(bin, [...ytdlpBaseArgs(), '--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], { timeoutMs: 60_000 });
@@ -181,7 +186,7 @@ export function validateDir(dir: string): ValidateReport {
     if (!file.includes(`${KIND_DIRS[entry.kind]}`)) warnings.push({ file: rel, message: `kind "${entry.kind}" usually lives in ${KIND_DIRS[entry.kind]}/` });
     if (seen.has(entry.id)) errors.push({ file: rel, message: `duplicate id "${entry.id}" (also in ${seen.get(entry.id)})` });
     seen.set(entry.id, rel);
-    if (!entry.source.search && entry.source.url) warnings.push({ file: rel, message: 'pinned url without a search fallback — add source.search so link rot can self-heal' });
+    if (!entry.source.search && entry.source.url && !directPicture(entry)) warnings.push({ file: rel, message: 'pinned url without a search fallback — add source.search so link rot can self-heal' });
     entries.push({ e: entry, file: rel });
   }
   for (let i = 0; i < entries.length; i++) {

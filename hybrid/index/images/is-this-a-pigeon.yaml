@@ -1,0 +1,22 @@
+id: is-this-a-pigeon
+title: Is This A Pigeon
+kind: image
+description: "An anime man points at a butterfly and asks whether it is a pigeon. Use for confusing two obvious things, such as calling everything AI."
+tags:
+  - butterfly
+  - pigeon
+  - confused
+  - anime
+  - mislabel
+emotions:
+  - confused
+  - naive
+region: GLOBAL
+origin:
+  type: anime
+  name: The Brave Fighter of Sun Fighbird
+  year: 1991
+source:
+  url: https://i.imgflip.com/1o00in.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

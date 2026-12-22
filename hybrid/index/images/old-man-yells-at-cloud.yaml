@@ -1,0 +1,23 @@
+id: old-man-yells-at-cloud
+title: Old Man Yells at Cloud
+kind: image
+description: "A cartoon grandfather shakes his fist at the sky. Use for complaining about new technology, and of course about cloud computing."
+tags:
+  - cloud
+  - old man
+  - complaining
+  - simpsons
+  - aws
+  - hosting
+emotions:
+  - angry
+  - grumpy
+region: GLOBAL
+origin:
+  type: tv
+  name: The Simpsons
+  year: 2002
+source:
+  url: https://i.imgflip.com/wslr8.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

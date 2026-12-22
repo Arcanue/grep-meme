@@ -1,0 +1,22 @@
+id: surprised-pikachu
+title: Surprised Pikachu
+kind: image
+description: A cartoon creature with an open mouth stares in shock. Use when someone does something risky and is astonished by the obvious result.
+tags:
+  - pikachu
+  - pokemon
+  - shocked
+  - obvious
+  - consequences
+emotions:
+  - shocked
+  - surprised
+region: GLOBAL
+origin:
+  type: anime
+  name: Pokémon
+  year: 1997
+source:
+  url: https://i.imgflip.com/2kbn1e.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

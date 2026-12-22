@@ -1,0 +1,22 @@
+id: absolute-cinema
+title: Absolute Cinema
+kind: image
+description: A director raises both hands in black and white. Use for ironic praise of something small or strange.
+tags:
+  - cinema
+  - director
+  - hands
+  - masterpiece
+  - praise
+emotions:
+  - impressed
+  - ironic
+region: GLOBAL
+origin:
+  type: viral
+  name: Absolute Cinema
+  year: 2024
+source:
+  url: https://i.imgflip.com/8d317n.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

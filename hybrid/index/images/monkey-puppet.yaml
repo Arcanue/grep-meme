@@ -1,0 +1,22 @@
+id: monkey-puppet
+title: Monkey Puppet
+kind: image
+description: "A puppet looks at the camera, then quickly away. Use for pretending you had nothing to do with it."
+tags:
+  - puppet
+  - awkward
+  - side eye
+  - guilty
+  - caught
+emotions:
+  - awkward
+  - guilty
+region: GLOBAL
+origin:
+  type: tv
+  name: Ōkiku naru Ko
+  year: 1959
+source:
+  url: https://i.imgflip.com/2gnnjh.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,22 @@
+id: drake-hotline-bling
+title: Drake Hotline Bling
+kind: image
+description: "Two pictures of a man in an orange jacket: he waves one thing away and approves of the other. Use to compare what people should do with what they do."
+tags:
+  - drake
+  - comparison
+  - prefer
+  - yes no
+  - choice
+emotions:
+  - approving
+  - disgusted
+region: GLOBAL
+origin:
+  type: music
+  name: Hotline Bling
+  year: 2015
+source:
+  url: https://i.imgflip.com/30b1gx.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

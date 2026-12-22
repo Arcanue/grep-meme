@@ -1,0 +1,24 @@
+id: megamind-peephole
+title: Megamind Peephole
+kind: image
+description: "A blue villain leans in and stares straight at you. Use for asking no something?, like no tests?"
+tags:
+  - megamind
+  - stare
+  - no tests
+  - peephole
+  - mocking
+emotions:
+  - mocking
+  - judging
+aliases:
+  - Megamind no bitches
+region: GLOBAL
+origin:
+  type: film
+  name: Megamind
+  year: 2010
+source:
+  url: https://i.imgflip.com/65939r.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

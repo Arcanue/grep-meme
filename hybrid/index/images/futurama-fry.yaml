@@ -1,0 +1,22 @@
+id: futurama-fry
+title: Futurama Fry
+kind: image
+description: "A cartoon man narrows his eyes. Use for not being sure whether something is clever or stupid, a bug or a feature."
+tags:
+  - fry
+  - squint
+  - suspicious
+  - not sure
+  - bug or feature
+emotions:
+  - suspicious
+  - unsure
+region: GLOBAL
+origin:
+  type: tv
+  name: Futurama
+  year: 2000
+source:
+  url: https://i.imgflip.com/1bgw.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

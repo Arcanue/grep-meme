@@ -1,0 +1,23 @@
+id: disaster-girl
+title: Disaster Girl
+kind: image
+description: "A little girl smiles at the camera while a house burns behind her. Use for causing chaos on purpose, or deploying on a Friday."
+tags:
+  - girl
+  - fire
+  - house
+  - chaos
+  - evil smile
+  - deploy
+emotions:
+  - mischievous
+  - evil
+region: GLOBAL
+origin:
+  type: viral
+  name: Disaster Girl
+  year: 2007
+source:
+  url: https://i.imgflip.com/23ls.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

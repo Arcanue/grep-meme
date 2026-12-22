@@ -1,0 +1,22 @@
+id: panik-kalm-panik
+title: Panik Kalm Panik
+kind: image
+description: "A round face panics, calms down and panics again. Use for a problem that is solved and then comes back worse."
+tags:
+  - panic
+  - calm
+  - stonks
+  - bug
+  - again
+emotions:
+  - panicked
+  - relieved
+region: GLOBAL
+origin:
+  type: viral
+  name: Panik Kalm Panik
+  year: 2020
+source:
+  url: https://i.imgflip.com/3qqcim.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

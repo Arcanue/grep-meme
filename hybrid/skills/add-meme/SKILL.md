@@ -15,7 +15,7 @@ The index stores **recipes, not media**: a title, the quote, a description of wh
    - `search_memes {query, sources: ["youtube"]}` for "<quote> meme template". Short uploads (under 20 s) titled "template", "green screen" or "no copyright" are ideal.
    - `fetch_meme` the best candidate, then `preview_meme {path}` on the downloaded file to confirm it's the right moment. Previewing a YouTube result by `id` only shows its thumbnail.
    - If the clip sits inside a longer video, note the `start`/`end` seconds.
-3. **Write a self-healing source.** Always include `search` (a query that reliably finds a short upload). Add `url` plus `start`/`end` only when you've confirmed a specific upload. If that URL dies, search takes over.
+3. **Write a self-healing source.** Always include `search` (a query that reliably finds a short upload). Add `url` plus `start`/`end` only when you've confirmed a specific upload. If that URL dies, search takes over. For a still picture (`kind: "image"`), `url` is the direct link of a blank template (`.png`, `.jpg`, `.webp`) and `search` isn't needed.
 4. **Save it** with `add_meme_to_index`:
    - `title`: the meme's common name. `quote`: the exact line.
    - `description`: what happens, then **"Use when/for …"**. This drives semantic search, so describe the *situations* an editor would use it in.

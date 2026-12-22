@@ -27,6 +27,7 @@ Most entries only have a search, so they can fetch the wrong upload. If you conf
 
 - **`description`**: say what happens, then *"Use when/for …"* with the situations an editor would use it in. Semantic search reads this.
 - **`source.search`**: a query that reliably finds a **short** upload (template, green screen, under 30 s). Always include it, even with a pinned `url`, so dead links heal themselves.
+- **Pictures** (`kind: image`): `source.url` is the direct link of a clean template without captions, ending in `.png`, `.jpg` or `.webp`. No `search` needed. Open it first: titles on template sites are often wrong.
 - `quote` in the original wording, the way people type it, plus `language`, `region`, `emotions` (1–4 moods), and `origin` (leave `name`/`year` out if unsure).
 - `green_screen: true` for green-screen templates.
 

@@ -1,0 +1,23 @@
+id: first-time
+title: "First Time?"
+kind: image
+description: A man with a noose around his neck turns to the next one and smiles. Use when a newcomer panics about something everyone else has lived through.
+tags:
+  - first time
+  - noose
+  - veteran
+  - beginner
+  - layoffs
+  - outage
+emotions:
+  - amused
+  - resigned
+region: GLOBAL
+origin:
+  type: film
+  name: The Ballad of Buster Scruggs
+  year: 2018
+source:
+  url: https://i.imgflip.com/2p3dw0.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

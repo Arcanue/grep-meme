@@ -1,0 +1,23 @@
+id: doge
+title: Doge
+kind: image
+description: "A Shiba Inu looks sideways with raised eyebrows. Use for mild suspicion, crypto, or broken-English praise such as much wow."
+tags:
+  - doge
+  - dog
+  - shiba
+  - crypto
+  - wow
+  - side eye
+emotions:
+  - amused
+  - suspicious
+region: GLOBAL
+origin:
+  type: viral
+  name: Doge
+  year: 2013
+source:
+  url: https://i.imgflip.com/4t0m5.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

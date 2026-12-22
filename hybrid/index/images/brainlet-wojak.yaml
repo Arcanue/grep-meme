@@ -1,0 +1,22 @@
+id: brainlet-wojak
+title: Brainlet Wojak
+kind: image
+description: "A drooling line-drawn man whose huge skull holds a tiny brain. Use for a dumb decision, or for the version of you that ships it anyway."
+tags:
+  - wojak
+  - brainlet
+  - stupid
+  - tiny brain
+  - dumb
+emotions:
+  - clueless
+  - stupid
+region: GLOBAL
+origin:
+  type: viral
+  name: Wojak
+  year: 2017
+source:
+  url: https://i.imgflip.com/3ewk9y.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

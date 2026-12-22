@@ -1,0 +1,23 @@
+id: withered-wojak
+title: Withered Wojak
+kind: image
+description: "A dark, hollow-eyed face scratched in black. Use after seeing something horrible: old code, the bill, the state of the codebase."
+tags:
+  - wojak
+  - cursed
+  - hollow eyes
+  - dead inside
+  - legacy code
+emotions:
+  - traumatised
+  - horrified
+  - dead inside
+region: GLOBAL
+origin:
+  type: viral
+  name: Wojak
+  year: 2019
+source:
+  url: https://i.imgflip.com/3gnqzq.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,22 @@
+id: grus-plan
+title: "Gru's Plan"
+kind: image
+description: "Four pictures of a villain presenting his plan, then noticing the last step is a disaster. Use for a plan that backfires."
+tags:
+  - plan
+  - presentation
+  - backfire
+  - strategy
+  - whiteboard
+emotions:
+  - confident
+  - horrified
+region: GLOBAL
+origin:
+  type: film
+  name: Despicable Me
+  year: 2010
+source:
+  url: https://i.imgflip.com/26jxvz.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,23 @@
+id: crying-wojak
+title: Crying Wojak
+kind: image
+description: "A line-drawn bald man in tears, teeth clenched with rage. Use for someone who loses it over something small, or for the side that just got beaten."
+tags:
+  - wojak
+  - crying
+  - drawing
+  - developer
+  - angry fan
+emotions:
+  - crying
+  - furious
+  - bitter
+region: GLOBAL
+origin:
+  type: viral
+  name: Wojak
+  year: 2010
+source:
+  url: https://i.imgflip.com/478lam.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,22 @@
+id: captain-picard-facepalm
+title: Captain Picard Facepalm
+kind: image
+description: A starship captain buries his face in his hand. Use for a mistake so basic that words fail.
+tags:
+  - facepalm
+  - star trek
+  - captain
+  - embarrassing
+  - mistake
+emotions:
+  - embarrassed
+  - disappointed
+region: GLOBAL
+origin:
+  type: tv
+  name: "Star Trek: The Next Generation"
+  year: 1990
+source:
+  url: https://i.imgflip.com/i6lwv.jpg
+added_by: grep-meme maintainers
+added_at: 2026-12-22

@@ -1,0 +1,23 @@
+id: mr-bean-waiting
+title: Mr Bean Waiting
+kind: image
+description: "Four pictures of a man in a suit waiting in a field, checking his watch and finally lying down. Use for builds, downloads and releases that take forever."
+tags:
+  - waiting
+  - slow
+  - loading
+  - build
+  - field
+  - bored
+emotions:
+  - bored
+  - impatient
+region: GLOBAL
+origin:
+  type: tv
+  name: Mr. Bean
+  year: 1990
+source:
+  url: https://i.imgflip.com/3p1qrl.png
+added_by: grep-meme maintainers
+added_at: 2026-12-22
