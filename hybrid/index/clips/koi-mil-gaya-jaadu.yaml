@@ -19,7 +19,10 @@ origin:
   name: Koi... Mil Gaya
   year: 2003
 source:
+  url: https://www.youtube.com/watch?v=j9l4yBUw9CE
   search: jaadu koi mil gaya meme template
   max_duration: 40
+  start: 0
+  end: 1.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

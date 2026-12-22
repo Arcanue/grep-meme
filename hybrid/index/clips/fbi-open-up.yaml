@@ -16,8 +16,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=3Cxs6uViEEo
   search: fbi open up meme green screen
   max_duration: 20
-  green_screen: true
+  start: 0
+  end: 5
 added_by: grep-meme maintainers
 added_at: 2026-12-14

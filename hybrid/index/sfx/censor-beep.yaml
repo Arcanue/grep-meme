@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: other
 source:
+  url: https://www.youtube.com/watch?v=z6jHK1EDJPI
   search: censor beep sound effect
   max_duration: 5
+  start: 1.35
+  end: 2.75
 added_by: grep-meme maintainers
 added_at: 2026-12-14

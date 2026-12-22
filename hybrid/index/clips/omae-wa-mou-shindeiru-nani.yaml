@@ -17,7 +17,10 @@ origin:
   type: anime
   name: Fist of the North Star
 source:
+  url: https://www.youtube.com/watch?v=-72P24RlIY4
   search: omae wa mou shindeiru nani meme template
   max_duration: 20
+  start: 0
+  end: 3.9
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -16,7 +16,10 @@ region: PK
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=MF9NQnlB26E
   search: gormint aunty meme
   max_duration: 40
+  start: 0
+  end: 3.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

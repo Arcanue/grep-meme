@@ -17,7 +17,10 @@ origin:
   type: tv
   name: Breaking Bad
 source:
+  url: https://www.youtube.com/watch?v=cB90foJzQzw
   search: jesse we need to cook meme template
   max_duration: 20
+  start: 0
+  end: 1.9
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -18,7 +18,10 @@ origin:
   name: "Pushpa: The Rise"
   year: 2021
 source:
+  url: https://www.youtube.com/watch?v=zisKFZsM0G8
   search: flower nahi fire hai main pushpa meme template
   max_duration: 30
+  start: 0
+  end: 7.2
 added_by: grep-meme maintainers
 added_at: 2026-12-14

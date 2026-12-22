@@ -12,7 +12,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=6_fNGTGPuVs
   search: huh cat meme template
   max_duration: 15
+  start: 3.5
+  end: 4.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

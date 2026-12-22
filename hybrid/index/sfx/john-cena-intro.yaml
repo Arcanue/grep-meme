@@ -16,7 +16,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=tmN81uabgIA
   search: and his name is john cena sound effect
   max_duration: 15
+  start: 0.3
+  end: 5
 added_by: grep-meme maintainers
 added_at: 2026-12-14

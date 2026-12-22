@@ -21,7 +21,10 @@ origin:
   name: "Pushpa: The Rise"
   year: 2021
 source:
+  url: https://www.youtube.com/watch?v=WkvLlLiKudU
   search: pushpa jhukega nahi saala meme template
   max_duration: 30
+  start: 0
+  end: 2.1
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -17,7 +17,10 @@ origin:
   type: anime
   name: Jujutsu Kaisen
 source:
+  url: https://www.youtube.com/watch?v=VnGBBOPTsyw
   search: nah id win gojo meme template
   max_duration: 20
+  start: 9
+  end: 12.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

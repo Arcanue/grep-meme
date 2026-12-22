@@ -19,7 +19,10 @@ origin:
   name: GTA San Andreas
   year: 2004
 source:
+  url: https://www.youtube.com/watch?v=gws71Gk91yY
   search: ah shit here we go again meme template
   max_duration: 20
+  start: 0
+  end: 2.6
 added_by: grep-meme maintainers
 added_at: 2026-12-14

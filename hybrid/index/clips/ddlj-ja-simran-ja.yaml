@@ -20,7 +20,10 @@ origin:
   name: Dilwale Dulhania Le Jayenge
   year: 1995
 source:
+  url: https://www.youtube.com/watch?v=_ZWdX7a_Oww
   search: ja simran ja jee le apni zindagi meme template
   max_duration: 40
+  start: 4.4
+  end: 7.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

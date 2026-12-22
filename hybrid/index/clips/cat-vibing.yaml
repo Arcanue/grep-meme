@@ -15,8 +15,11 @@ origin:
   type: viral
   year: 2020
 source:
+  url: https://www.youtube.com/watch?v=6R6nmA1a27E
   search: cat vibing meme green screen
   max_duration: 30
+  start: 0
+  end: 6.2
   green_screen: true
 added_by: grep-meme maintainers
 added_at: 2026-12-14

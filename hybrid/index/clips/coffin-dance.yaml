@@ -15,8 +15,11 @@ origin:
   type: viral
   year: 2020
 source:
+  url: https://www.youtube.com/watch?v=Gip_sQT6e0g
   search: coffin dance meme green screen
   max_duration: 40
+  start: 0
+  end: 7
   green_screen: true
 added_by: grep-meme maintainers
 added_at: 2026-12-14

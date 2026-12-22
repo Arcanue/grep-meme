@@ -19,5 +19,8 @@ origin:
 source:
   search: tunak tunak tun short meme
   max_duration: 30
+  url: https://www.youtube.com/watch?v=viMEhOWcxd0
+  start: 72.2
+  end: 81.5
 added_by: grep-meme maintainers
 added_at: 2026-12-14

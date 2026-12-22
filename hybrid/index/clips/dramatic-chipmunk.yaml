@@ -15,7 +15,10 @@ origin:
   type: viral
   year: 2007
 source:
+  url: https://www.youtube.com/watch?v=1YgZyLACn6M
   search: dramatic chipmunk original
   max_duration: 15
+  start: 0
+  end: 5.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

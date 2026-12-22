@@ -21,7 +21,10 @@ origin:
   name: CID
   year: 1998
 source:
+  url: https://www.youtube.com/watch?v=anWzjxh6Olw
   search: kuch toh gadbad hai daya meme template
   max_duration: 30
+  start: 0
+  end: 3.3
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -16,7 +16,10 @@ origin:
   name: The Great Gatsby
   year: 2013
 source:
+  url: https://www.youtube.com/watch?v=cusQfJKn8c0
   search: leonardo dicaprio cheers meme template
   max_duration: 20
+  start: 0
+  end: 4.3
 added_by: grep-meme maintainers
 added_at: 2026-12-14

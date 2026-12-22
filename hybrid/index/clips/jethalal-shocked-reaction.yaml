@@ -18,7 +18,10 @@ origin:
   name: Taarak Mehta Ka Ooltah Chashmah
   year: 2008
 source:
+  url: https://www.youtube.com/watch?v=gurRujraQuo
   search: jethalal shocked reaction meme template
   max_duration: 30
+  start: 3.1
+  end: 7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

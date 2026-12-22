@@ -20,7 +20,11 @@ origin:
   name: 3 Idiots
   year: 2009
 source:
+  url: https://www.youtube.com/watch?v=hWlhUPqdh5I
   search: aal izz well 3 idiots meme template
   max_duration: 40
+  start: 2.5
+  end: 6.5
+  green_screen: true
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -20,7 +20,10 @@ origin:
   name: Sholay
   year: 1975
 source:
+  url: https://www.youtube.com/watch?v=9r9u7F3LOQM
   search: kitne aadmi the gabbar meme template
   max_duration: 40
+  start: 0
+  end: 2
 added_by: grep-meme maintainers
 added_at: 2026-12-14

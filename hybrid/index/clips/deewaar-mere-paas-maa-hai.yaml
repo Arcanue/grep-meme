@@ -20,7 +20,10 @@ origin:
   name: Deewaar
   year: 1975
 source:
+  url: https://www.youtube.com/watch?v=KuzdtmIkHUk
   search: mere paas maa hai meme template
   max_duration: 40
+  start: 196.8
+  end: 204.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

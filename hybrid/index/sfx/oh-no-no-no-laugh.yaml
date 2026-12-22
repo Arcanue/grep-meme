@@ -15,7 +15,10 @@ origin:
   type: music
   name: Oh No — Kreepa
 source:
+  url: https://www.youtube.com/watch?v=xTEB8jEWpz4
   search: oh no oh no oh no no no song sound effect
   max_duration: 20
+  start: 12.5
+  end: 19.1
 added_by: grep-meme maintainers
 added_at: 2026-12-14

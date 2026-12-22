@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=iDLmYZ5HqgM
   search: metal pipe falling sound effect
   max_duration: 10
+  start: 1.25
+  end: 4.1
 added_by: grep-meme maintainers
 added_at: 2026-12-14

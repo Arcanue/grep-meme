@@ -15,7 +15,10 @@ region: GLOBAL
 origin:
   type: film
 source:
+  url: https://www.youtube.com/watch?v=TRIwAHX3aHM
   search: owen wilson wow sound effect
   max_duration: 10
+  start: 0
+  end: 0.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

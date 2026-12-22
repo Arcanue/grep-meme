@@ -14,7 +14,10 @@ region: GLOBAL
 origin:
   type: other
 source:
+  url: https://www.youtube.com/watch?v=fRs0OqV4uSc
   search: ba dum tss sound effect
   max_duration: 5
+  start: 0.2
+  end: 2.1
 added_by: grep-meme maintainers
 added_at: 2026-12-14

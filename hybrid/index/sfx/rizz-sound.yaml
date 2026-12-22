@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=VUfvRciny_Y
   search: rizz sound effect
   max_duration: 10
+  start: 0.95
+  end: 2.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

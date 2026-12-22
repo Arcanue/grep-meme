@@ -14,7 +14,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=Oc7Cin_87H4
   search: vine boom sound effect
   max_duration: 10
+  start: 0.25
+  end: 1.7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

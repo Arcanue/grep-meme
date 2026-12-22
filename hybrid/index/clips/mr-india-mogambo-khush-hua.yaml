@@ -20,7 +20,10 @@ origin:
   name: Mr. India
   year: 1987
 source:
+  url: https://www.youtube.com/watch?v=WnsWakLwduI
   search: mogambo khush hua meme template
   max_duration: 30
+  start: 0
+  end: 2.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

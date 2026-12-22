@@ -16,7 +16,10 @@ origin:
   type: game
   name: Call of Duty
 source:
+  url: https://www.youtube.com/watch?v=dwLCjZVEtpE
   search: mission failed well get em next time sound
   max_duration: 15
+  start: 0.15
+  end: 3.2
 added_by: grep-meme maintainers
 added_at: 2026-12-14
