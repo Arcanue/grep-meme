@@ -1,7 +1,7 @@
 {
   "name": "grep-meme",
   "description": "Open-source meme tooling for AI video editing: find the moments in a video that deserve a meme, cast it, and place it to the frame.",
-  "owner": { "name": "grep-meme contributors", "url": "https://github.com/cyvenus/grep-meme" },
+  "owner": { "name": "Arcanue", "url": "https://github.com/cyvenus/grep-meme" },
   "plugins": [
     {
       "name": "grep-meme",

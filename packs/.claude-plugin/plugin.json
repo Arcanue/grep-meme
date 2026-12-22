@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Offline, self-hosted meme media packs for video agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian/Hinglish packs). Search, preview, fetch into Remotion/HyperFrames projects and prep with ffmpeg.",
   "author": {
-    "name": "grep-meme contributors",
+    "name": "Arcanue",
     "url": "https://github.com/cyvenus/grep-meme"
   },
   "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
