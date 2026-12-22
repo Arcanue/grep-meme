@@ -14,7 +14,7 @@ claude › read_video     7 lines, 19.7 s, room for 1 to 2 memes
 
 ## How it works
 
-![The workflow in six steps: read, write, cast, pick, place, check. All steps share one plan file.](../docs/workflow/after.png)
+![The workflow in seven steps: read, write, cast, pick, place, check, ask. All steps share one plan file.](../docs/workflow/after.png)
 
 The [main README](../README.md#how-it-works) goes through it step by step.
 

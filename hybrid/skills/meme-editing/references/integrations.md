@@ -6,7 +6,8 @@ grep-meme adds the memes; something else usually makes the film. They work side 
 2. **Voice-over, or scene times.** Read again with the audio file as `video`, or with `scenes`. Now the times are real, so `place_memes` can write the code.
 3. **Build** the film around that, in its own tool.
 4. **Draft render, without memes.** Read it. Pick green-screen clips again, and they stand in the film's own picture. Place.
-5. **Final render** with its own tool. `place_memes {review_file}` shows every meme just before, during and after.
+5. **Draft with memes.** `place_memes {review_file}` shows every meme just before, during and after. When it looks right, show the draft or the preview to the user and ask: keep all, change some, or remove some? If the film needs their approval too, make it one question.
+6. **Final render** with its own tool.
 
 Start wherever the film is: a finished video starts at 4. Read again whenever the timing changes; beats belong to lines, not to seconds.
 
@@ -44,7 +45,7 @@ const WithMemes: React.FC = () => (
 
 ## A video file
 
-`place_memes {render: "draft"}`, look, then `render: "final"`. The result is `<video>.memes.mp4` next to the original, which is never changed.
+`place_memes {render: "draft"}`, look, show it to the user and ask, then `render: "final"`. The result is `<video>.memes.mp4` next to the original, which is never changed.
 
 ## Premiere, Final Cut, DaVinci Resolve
 

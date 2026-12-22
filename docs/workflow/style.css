@@ -1,4 +1,4 @@
-:root { --ink:#16202a; --soft:#566472; --ground:#eef2f5; --paper:#fff; --line:#cfd8e0; --agent:#c8440b; --agent-bg:#fdebe2; --tool:#0b6b7e; --tool-bg:#e0f1f4; --plan:#f3c23c; --plan-bg:#fff6d9; --bad:#9b1c4a; }
+:root { --ink:#16202a; --soft:#566472; --ground:#eef2f5; --paper:#fff; --line:#cfd8e0; --agent:#c8440b; --agent-bg:#fdebe2; --tool:#0b6b7e; --tool-bg:#e0f1f4; --plan:#f3c23c; --plan-bg:#fff6d9; --bad:#9b1c4a; --you:#5a3fb0; --you-bg:#ece7fa; }
 * { box-sizing:border-box; margin:0; }
 body { width:1600px; background:var(--ground); color:var(--ink); font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif; font-size:26px; line-height:1.36; padding:64px 64px 60px; }
 h1 { font-size:58px; line-height:1.08; font-weight:700; letter-spacing:-.015em; }
@@ -16,6 +16,8 @@ h1 { font-size:58px; line-height:1.08; font-weight:700; letter-spacing:-.015em; 
 .name { font-size:34px; font-weight:700; letter-spacing:-.01em; }
 .who { font-size:22px; font-weight:600; padding:3px 14px 4px; border-radius:99px; background:var(--tool-bg); color:var(--tool); }
 .who.agent { background:var(--agent-bg); color:var(--agent); }
+.card.you { border-color:var(--you); }
+.who.you { background:var(--you-bg); color:var(--you); }
 .card p { margin:6px 0 0 52px; }
 .eg { margin:12px 0 0 52px; background:var(--ground); border-radius:8px; padding:10px 18px; font-size:24px; }
 .eg b { font-weight:600; }

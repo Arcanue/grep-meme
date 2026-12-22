@@ -27,6 +27,7 @@ Adding memes to a video, whether it is finished or you are still making it: work
 3. cast_memes {dir, beats}: all beats in one call. Returns candidates for each, with a picture.
 4. pick_memes {dir, picks}: downloads, trims, sizes and level-matches them, and shows the real frames. Confirm the right ones and reject the wrong ones.
 5. place_memes {dir, export, render}: exact timing, volume and position, a check for mistakes, code for the editor in use, and before/during/after frames.
+6. Before the final render, show the user the draft with a line per meme and ask once: keep all, change some, or remove some? Skip this if they asked for no questions.
 Timing, loudness, spacing and safe areas are computed. Spend your effort on which moments are funny.
 
 Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming.

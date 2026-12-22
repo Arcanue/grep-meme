@@ -24,7 +24,7 @@ Setup for other agents (Codex, Cursor, Gemini CLI, VS Code), all tools, the CLI 
 
 The agent makes the jokes. The tools do the arithmetic.
 
-![The workflow in six steps: read, write, cast, pick, place, check. All steps share one plan file.](docs/workflow/after.png)
+![The workflow in seven steps: read, write, cast, pick, place, check, ask. All steps share one plan file.](docs/workflow/after.png)
 
 1. **Read.** `read_video` writes down what is said and when, on your machine, in any language. It measures every pause and finds cuts and loud moments. The film doesn't have to exist yet: a script, a voice-over or the scenes of a film made in code work too.
 2. **Write.** The agent picks the few lines that deserve a reaction, and says what each reaction should mean. This is the only step where taste matters, so it gets the attention.
@@ -32,6 +32,9 @@ The agent makes the jokes. The tools do the arithmetic.
 4. **Pick.** `pick_memes` downloads each choice, cuts it to its best moment, fits it to your video and measures its loudness. The agent looks at real frames. Right clips are confirmed. Wrong ones are replaced and don't come back.
 5. **Place.** `place_memes` works out the exact frame, volume and position. If a clip with sound doesn't fit into a pause, the video waits for it, so two voices never have to compete.
 6. **Check.** The agent sees each meme just before, during and just after, and changes what is off.
+7. **Ask.** Before the final render, you get the draft and a line per meme, and one question: keep all, change some, or remove some? Say "just do it" and it skips this.
+
+The only other thing it may ask, at the start, is whether the video is an ad and who will watch it, and only if it can't tell.
 
 Everything lives in one file, `meme-plan.json`. Memes are tied to lines rather than seconds, so they move along when you record the script or re-cut the video.
 

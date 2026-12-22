@@ -10,12 +10,12 @@ You make the jokes; the tools do the arithmetic. They measure the video, search,
 
 Two jobs come up:
 
-- **Memes in a video**, finished or still being made: the five steps below.
+- **Memes in a video**, finished or still being made: the seven steps below.
 - **Just find one meme**: `search_memes` → `fetch_meme {id, dest_dir}` → `preview_meme {path}` to see that it's the right one → `prepare_meme` if it needs keying, cropping or trimming. Stop there.
 
 If another skill is making the video (HyperFrames, Remotion, a launch film, an explainer), it stays in charge of the film, and you work alongside it: write the beats while the script is being written, so the film can leave room for them, and hand the result back in its format. See [references/integrations.md](references/integrations.md).
 
-## The five steps
+## The seven steps
 
 One folder, `dir`, holds the plan (`meme-plan.json`) and the finished clips. Use `<project>/public/memes` for Remotion, `<project>/assets/memes` for HyperFrames, and any folder next to the video otherwise.
 
@@ -34,7 +34,8 @@ Call it again at each stage. Beats find their lines again even if the wording or
 
 - Pass `transcript` if there is one (SRT, VTT, Whisper, ElevenLabs or Remotion JSON). It beats speech recognition, above all for names, slang and mixed languages. Hindi in particular may be transcribed in Urdu script.
 - When you read a render, use one without memes in it.
-- Set `purpose: "commercial"` for ads, sponsored and brand videos. Ask if you can't tell: most famous memes are clips from films and shows that nobody has cleared.
+- Set `purpose: "commercial"` for ads, sponsored and brand videos: most famous memes are clips from films and shows that nobody has cleared.
+- If the request, the project and the lines don't tell you whether it is an ad or who will watch it, ask the user both in one short question before you cast. If they do tell you, don't ask.
 
 ### 2. Write the beats
 
@@ -82,9 +83,21 @@ Then `confirm` or `reject` with a reason. Rejections are remembered and replaced
 
 `export: ["remotion"]` or `["hyperframes"]` when the film is made in code; `render: "draft"` for a plain video file, then `"final"`. Errors stop it. Warnings are your call: fix them, or keep the choice and tell the user why.
 
+### 6. Check the frames
+
 Look at the review picture. Each row is a beat: just before, during, just after. The reaction should not be on screen before the line it reacts to has finished, and nothing should cover a face or a caption. If you rendered the film elsewhere, pass that file as `review_file` and check it the same way.
 
 Change something by editing the beat or the pick and placing again. Generated files are overwritten, so never edit them by hand.
+
+### 7. Show the draft and ask
+
+Stop here once, before the final render. What is funny is the user's call, and you can't hear the sounds. Show them a draft with the memes in it (open it, or give its full path; for a film made in code, its preview is fine too) and one line per meme: the time, what it is, why it's there. Mark the ones they should listen to and the clips nobody has cleared. Then ask one question and wait for the answer: **keep all, change some, or remove some?**
+
+- Timing, volume, position and which of three similar clips to use are your job. Don't ask about them.
+- They don't like the joke: take it out with `cast_memes {remove}`, or cast that beat again. Use `reject` only when the clip itself is wrong, because it is never offered for that meme again.
+- After changes, show only what changed.
+- If the skill making the film also wants a draft approved, ask once for both.
+- Skip the stop if the user asked for no questions ("just do it") or nobody is there to answer. Finish the video and tell them what you chose.
 
 ## Handing over
 

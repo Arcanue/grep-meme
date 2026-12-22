@@ -124,7 +124,14 @@ export const MemeBeat: React.FC<{ at: number }> = ({ at }) => {
 - GIFs: prefer `fetch_clip { format: "mp4" }` (smaller, smoother) or `@remotion/gif`'s `<Gif>`.
 - See `references/recipes.md` for HyperFrames, plain ffmpeg overlays and more patterns.
 
-## 6. Licensing etiquette
+## 6. Show the draft and ask
+
+Before the final render, show the user a draft with one line per meme (time, what it is, why it's
+there), and mark the sounds to listen to and the clips nobody has cleared. Ask once: keep all, change
+some, or remove some? Timing, volume and position are your job, so don't ask about those. Skip the stop
+if the user asked for no questions, and tell them afterwards what you chose.
+
+## 7. Licensing etiquette
 
 Every result carries `license` and `rights`:
 
