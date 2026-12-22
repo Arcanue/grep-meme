@@ -80,7 +80,7 @@ export function describePlacement(p: Placed): string {
     const off = Math.abs(p.rendered.duration - t.total);
     out.push(`  ${p.rendered.path} (${clock(p.rendered.duration)}${p.rendered.lufs !== undefined ? `, ${p.rendered.lufs} LUFS, peak ${p.rendered.peakDb} dB` : ''})${off > 0.15 ? `\nWarning: expected ${clock(t.total)}, got ${clock(p.rendered.duration)}.` : ''}`);
   }
-  if (p.image) out.push('', `Image: one row per beat (${p.rows!.join(', ')}): just before, during, just after. Check that the meme covers nothing important and that the cut comes right after the line.`);
+  if (p.image) out.push('', `Image: one row per beat (${p.rows!.join(', ')}): just before, its first frame, its last frame, just after. Check that it covers nothing important in either, and that the reaction comes right after the line.`);
   if (t.credits.length) out.push('', 'Credits:', ...t.credits.map((c) => `  ${c}`));
   return out.join('\n');
 }

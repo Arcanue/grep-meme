@@ -32,8 +32,23 @@ const FRAMES = 8;
 
 async function sceneCuts(file: string): Promise<number[]> {
   const { ffmpeg } = requireFfmpeg();
-  const r = await run(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-an', '-vf', "scale=320:-2,select='gt(scene,0.3)',showinfo", '-f', 'null', '-'], { timeoutMs: 15 * 60_000 });
-  return [...r.stderr.matchAll(/pts_time:\s*([\d.]+)/g)].map((m) => r3(Number(m[1])));
+  const r = await run(ffmpeg, ['-hide_banner', '-nostats', '-v', 'error', '-i', file, '-an', '-vf', "scale=320:-2,select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-", '-f', 'null', '-'], { timeoutMs: 15 * 60_000 });
+  return findCuts([...r.stdout.matchAll(/pts_time:\s*([\d.]+)\s+lavfi\.scene_score=([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]));
+}
+
+/**
+ * Cuts from how much each frame differs from the last. A big change is a cut. So is a small one that comes out
+ * of nowhere: from one dark screen to the next hardly anything changes, but nothing moves around it either.
+ */
+export function findCuts(scores: [time: number, score: number][]): number[] {
+  return scores
+    .filter(([, s], i) => {
+      if (i === 0 || s > 0.3) return i > 0;
+      if (s < 0.02) return false;
+      const around = scores.slice(Math.max(1, i - 8), i + 9).filter((x) => x !== scores[i]);
+      return around.every(([, o]) => o < s / 12);
+    })
+    .map(([t]) => r3(t));
 }
 
 /**
@@ -131,13 +146,25 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
   };
   savePlan(o.dir, plan);
 
+  // Dense, unbroken speech is a different kind of film: there is no quiet to put a meme in.
+  const talking = lines.reduce((s, l) => s + l.end - l.start, 0);
+  const pace = (60 * lines.reduce((s, l) => s + l.text.split(/\s+/).filter(Boolean).length, 0)) / Math.max(1, talking);
+  if (!o.style && plan.style !== 'narrated' && ['file', 'whisper'].includes(transcript) && canvas.duration >= 20 && pace >= 180 && talking / canvas.duration >= 0.88) {
+    notes.push(`Quick narration: about ${Math.round(pace)} words a minute and hardly a pause. If pictures carry this film rather than a face on camera, call read_video again with style narrated.`);
+  }
+
   let image: Buffer | undefined;
   const frameTimes: number[] = [];
   if (source && info!.hasVideo) {
-    for (let i = 0; i < FRAMES; i++) frameTimes.push(r3(((i + 0.5) * canvas.duration) / FRAMES));
+    // One frame per shot when there are more shots than frames, so no screen goes unseen.
+    const edges = [0, ...cuts, canvas.duration];
+    const shots = edges.slice(1).map((end, i) => (edges[i]! + end) / 2);
+    const most = 2 * FRAMES;
+    if (shots.length <= FRAMES) for (let i = 0; i < FRAMES; i++) frameTimes.push(r3(((i + 0.5) * canvas.duration) / FRAMES));
+    else for (let i = 0; i < Math.min(most, shots.length); i++) frameTimes.push(r3(shots[Math.floor((i * shots.length) / Math.min(most, shots.length))]!));
     const cells: Cell[] = frameTimes.map((at) => ({ src: source, at }));
-    const vertical = canvas.height > canvas.width;
-    image = await sheet(vertical ? [cells] : [cells.slice(0, FRAMES / 2), cells.slice(FRAMES / 2)], cellFor(canvas.width, canvas.height));
+    const across = canvas.height > canvas.width ? FRAMES : FRAMES / 2;
+    image = await sheet(Array.from({ length: Math.ceil(cells.length / across) }, (_, i) => cells.slice(i * across, (i + 1) * across)), cellFor(canvas.width, canvas.height));
   }
   return { plan, image, notes, frameTimes };
 }

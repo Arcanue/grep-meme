@@ -4,6 +4,7 @@ import { getMeme } from '../engine.ts';
 import type { MemeResult } from '../types.ts';
 import { http, localPath, overlap } from '../util.ts';
 import { findFfmpeg, runBuffer } from './bin.ts';
+import { cellFor, sheet } from '../edit/sheet.ts';
 import { inputArgs, probe } from './probe.ts';
 
 export interface PreviewImage {
@@ -32,8 +33,13 @@ export async function previewLocal(path: string): Promise<PreviewImage> {
   if (!existsSync(p)) throw new Error(`File not found: ${p}`);
   const info = await probe(p);
   if (!info.hasVideo) throw new Error('Audio-only file: nothing to preview visually.');
-  const buf = info.duration && info.duration > 0.3 ? await contactSheet(p, info.duration) : await stillFrame(p);
-  return { data: buf.toString('base64'), mimeType: 'image/jpeg', caption: `${p} — ${info.width}x${info.height}${info.duration ? `, ${info.duration}s` : ''}${info.hasAlpha ? ', transparent' : ''}` };
+  const d = info.duration ?? 0;
+  // Longer files get twice the frames: this is how a caller finds the moment to trim to.
+  const n = d > 5 ? 8 : 4;
+  const times = d > 0.3 ? Array.from({ length: n }, (_, i) => Math.round(((i + 0.5) * d * 100) / n) / 100) : [];
+  const cells = times.map((at) => ({ src: p, at }));
+  const buf = times.length ? await sheet(n > 4 ? [cells.slice(0, 4), cells.slice(4)] : [cells], cellFor(info.width ?? 16, info.height ?? 9, 280)) : await stillFrame(p);
+  return { data: buf.toString('base64'), mimeType: 'image/jpeg', caption: `${p} — ${info.width}x${info.height}${info.duration ? `, ${info.duration}s` : ''}${info.hasAlpha ? ', transparent' : ''}${times.length ? `, frames at ${times.join(', ')} s` : ''}` };
 }
 
 async function remoteImage(url: string): Promise<{ buf: Buffer; mime: PreviewImage['mimeType'] }> {

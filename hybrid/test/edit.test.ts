@@ -13,9 +13,10 @@ delete process.env.GREP_MEME_PACKS_MIN_RIGHTS;
 const { parseTranscript, toLines, wordTime, estimate, follow } = await import('../src/edit/transcript.ts');
 const { windowEnd } = await import('../src/edit/asr.ts');
 const { HOP, bestWindow, islands, onsetOf, pausesBetween } = await import('../src/edit/audio.ts');
-const { budget, overlayBox } = await import('../src/edit/rules.ts');
+const { budget, kindsFor, overlayBox } = await import('../src/edit/rules.ts');
 const { compile, momentsOf } = await import('../src/edit/place.ts');
 const { cues, hyperframes, remotion } = await import('../src/edit/export.ts');
+const { findCuts } = await import('../src/edit/read.ts');
 const { hideEmpty, lookAt } = await import('../src/edit/picture.ts');
 const { fitFor } = await import('../src/edit/pick.ts');
 const { looksLikeBars } = await import('../src/media/prep.ts');
@@ -340,4 +341,82 @@ test('a film can end on a clip, even when the last line runs to the very end', (
   assert.deepEqual(t.issues, []);
   assert.deepEqual([t.items[0]!.mode, t.items[0]!.at, t.total], ['insert', 6, 8]);
   assert.match(remotion(t, '/p/public/memes'), /PIECES[^=]*= \[\[0, 0, 180\]\]/);
+});
+
+test('a quick voice-over never waits for a meme', () => {
+  const lines = [
+    { n: 1, start: 0.2, end: 9.8, text: 'one two three', gap: 0.1, words: [['one', 0.2], ['two', 3], ['three', 4.5]] as [string, number][] },
+    { n: 2, start: 9.9, end: 19.9, text: 'four five', gap: 0.1, words: [['four', 9.9], ['five', 19]] as [string, number][] },
+  ];
+  const narrated = (beats: Beat[], style: MemePlan['style'] = 'narrated') => compile({ ...plan(beats), style, video: { ...plan([]).video, lines } });
+  const beats = () => [
+    beat({ id: 'a', onLine: 1, onWord: 'two', asset: asset({ id: 'a' }) }),
+    beat({ id: 'b', onLine: 1, onWord: 'three', asset: asset({ id: 'b' }) }),
+    beat({ id: 'c', role: 'overlay', onLine: 2, onWord: 'five', asset: asset({ id: 'c' }) }),
+  ];
+  const t = narrated(beats());
+  assert.deepEqual(t.issues, []);
+  near(t.total, 20);
+  assert.ok(t.items.every((i) => i.mode === 'over' && !i.hasAudio && i.duckDb === 0), 'silent, over the voice, voice untouched');
+  near(t.items[0]!.hold, 1.5, 0.04); // makes way for the next one
+  near(t.items[2]!.hold, 1, 0.04); // ends with the film
+  assert.ok(narrated(beats(), 'balanced').total > 20, 'other styles still pause for a clip with sound');
+
+  // Asking for sound or a pause still works, and so does ending on a clip once the voice is done.
+  const [loud] = narrated([beat({ id: 'a', onLine: 1, onWord: 'two', mute: false, asset: asset() })]).items;
+  assert.ok(loud!.hasAudio && loud!.mode === 'over' && loud!.duckDb < 0);
+  const stop = narrated([beat({ id: 'a', afterLine: 1, mode: 'insert', asset: asset() })]);
+  assert.ok(stop.items[0]!.hasAudio);
+  near(stop.total, 22);
+  const end = narrated([beat({ id: 'z', afterLine: 2, asset: asset() })]);
+  assert.ok(end.items[0]!.mode === 'insert' && end.items[0]!.hasAudio);
+});
+
+test('a quick voice-over carries a meme every few seconds, and still pictures count', () => {
+  assert.deepEqual(budget(318, 'narrated'), { min: 21, max: 45 });
+  assert.deepEqual(kindsFor('cutaway', 'balanced'), ['clip']);
+  assert.ok(kindsFor('cutaway', 'narrated').includes('image') && kindsFor('overlay', 'dry').includes('image'));
+});
+
+test('people cut off below stand on the bottom edge', () => {
+  const wide = { width: 1920, height: 1080, fps: 30, duration: 10 };
+  const box = overlayBox(wide, { width: 600, height: 600, grounded: true });
+  near(box.y + box.h, 1);
+  assert.ok(overlayBox(wide, { width: 600, height: 600 }).y < 0.1);
+  const vertical = overlayBox(canvas, { width: 600, height: 600, grounded: true });
+  assert.ok(vertical.y + vertical.h <= 0.8001, 'but not under the captions of vertical video');
+});
+
+test('finds cuts between screens that look alike, but not in moving pictures', () => {
+  const film = (score: (i: number) => number) => findCuts(Array.from({ length: 60 }, (_, i) => [i / 30, score(i)] as [number, number]));
+  assert.deepEqual(film((i) => (i === 30 ? 0.04 : 0)), [1]);
+  assert.deepEqual(film((i) => (i === 30 ? 0.6 : 0.05)), [1]);
+  assert.deepEqual(film((i) => (i === 30 ? 0.06 : 0.01)), [], 'a jump in busy footage');
+  assert.deepEqual(film((i) => (i === 0 ? 1 : 0)), [], 'the first frame');
+});
+
+test('in a quick voice-over a meme keeps to the shot it comments on', () => {
+  const lines = [{ n: 1, start: 0, end: 19.95, text: 'a b c', gap: 0.05, words: [['a', 2], ['b', 5.5], ['c', 9]] as [string, number][] }];
+  const at = (beats: Beat[], cuts: number[], style: MemePlan['style'] = 'narrated') => compile({ ...plan(beats), style, video: { ...plan([]).video, lines, cuts } }).items[0]!;
+  const overlay = (o: Partial<Beat> = {}) => [beat({ id: 'o', role: 'overlay', onLine: 1, onWord: 'b', asset: asset(), ...o })];
+  near(at(overlay(), [6]).at, 6); // the joke's shot is about to appear: wait for it
+  const leaves = at(overlay(), [7]);
+  near(leaves.at, 5.5);
+  near(leaves.hold, 1.5);
+  near(at(overlay({ hold: 1.9 }), [7]).hold, 1.9); // a length someone asked for
+  near(at(overlay({ offset: 0.1 }), [6]).at, 5.6, 0.02); // an exact time
+  near(at(overlay(), [6], 'balanced').at, 5.5);
+  const cutaway = (word: string) => [beat({ id: 'c', onLine: 1, onWord: word, asset: asset() })];
+  near(at(cutaway('b'), [5.3]).at, 5.3); // no sliver of the new shot before it
+  near(at(cutaway('b'), [7.7]).at, 5.7); // nor of the old one after it
+  near(at(cutaway('b'), [6.5]).at, 5.5);
+});
+
+test('ending on a clip leaves no flash of the film behind it', () => {
+  const lines = [{ n: 1, start: 1, end: 19.85, text: 'Bye.', gap: 0.15 }];
+  for (const style of ['balanced', 'narrated'] as const) {
+    const [end] = compile({ ...plan([beat({ id: 'z', afterLine: 1, asset: asset() })]), style, video: { ...plan([]).video, lines } }).items;
+    near(end!.at, 20);
+    assert.equal(end!.mode, 'insert');
+  }
 });

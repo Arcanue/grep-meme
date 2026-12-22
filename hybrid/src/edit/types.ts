@@ -4,7 +4,7 @@ import type { Kind } from '../types.ts';
 export const ROLES = ['cutaway', 'overlay', 'sound', 'zoom'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const STYLES = ['dry', 'balanced', 'chaotic'] as const;
+export const STYLES = ['dry', 'balanced', 'chaotic', 'narrated'] as const;
 export type Style = (typeof STYLES)[number];
 
 export const POSITIONS = ['top-right', 'top-left', 'bottom-right', 'bottom-left', 'center'] as const;
@@ -86,6 +86,8 @@ export interface Asset {
   height?: number;
   hasAudio: boolean;
   hasAlpha: boolean;
+  /** A figure cut off below: it stands on the bottom of the frame instead of floating in it. */
+  grounded?: boolean;
   /** Seconds from the start of the file to the first audible sound. */
   onset: number;
   lufs?: number;
@@ -124,6 +126,11 @@ export interface Beat {
   /** Cutaways: `over` covers the picture while the video keeps running, `insert` pauses the video. */
   mode?: 'over' | 'insert';
   mute?: boolean;
+  /** Words on the meme, drawn into the prepared file. */
+  label?: string;
+  labelAt?: 'top' | 'bottom';
+  /** Still pictures: take the background away. Overlays do this unless it is false. */
+  cutout?: boolean;
   candidates: Candidate[];
   /** Candidate key or id that was picked. */
   picked?: string;

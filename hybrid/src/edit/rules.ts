@@ -18,6 +18,8 @@ export const TIMING = {
   sameMomentSeconds: 0.6,
   /** A cutaway may run this far into the next line before the video has to pause for it. */
   spillSeconds: 0.15,
+  /** A sliver of the film shorter than this, between a cut and a meme or at the very end, reads as a glitch. */
+  flashSeconds: 0.25,
 };
 
 /** Default hold in seconds, and the longest hold before the check complains. */
@@ -27,6 +29,15 @@ export const HOLD: Record<Role, { ideal: number; max: number }> = {
   sound: { ideal: 1.5, max: 5 },
   zoom: { ideal: 0.5, max: 2 },
 };
+
+/** A voice that never stops needs shorter memes: the next thing is always waiting. */
+const NARRATED_HOLD: Partial<Record<Role, { ideal: number; max: number }>> = {
+  cutaway: { ideal: 2, max: 4 },
+  overlay: { ideal: 2, max: 5 },
+};
+export const holdFor = (role: Role, style: Style) => (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
+/** Narrated: a meme makes way for the next one, but only once it has been seen. */
+export const MIN_SEEN_SECONDS = 0.8;
 
 /** Loudness relative to the voice, in LU. */
 export const LEVEL: Record<Role, number> = { cutaway: -1, overlay: -6, sound: -3, zoom: 0 };
@@ -43,10 +54,12 @@ export const VERTICAL_BOTTOM_UNSAFE = 0.2;
 
 export const ROLE_KINDS: Record<Role, Kind[]> = {
   cutaway: ['clip'],
-  overlay: ['sticker', 'gif', 'clip'],
+  overlay: ['sticker', 'gif', 'clip', 'image'],
   sound: ['sfx'],
   zoom: [],
 };
+/** Under a voice that keeps going, a silent picture fills the screen as well as a clip does. */
+export const kindsFor = (role: Role, style: Style): Kind[] => (style === 'narrated' && role === 'cutaway' ? ['clip', 'image', 'gif'] : ROLE_KINDS[role]);
 
 /** Good enough for a sponsored or brand video. The user answers for files they supply themselves. */
 export function isCleared(rights: string): boolean {
@@ -57,20 +70,21 @@ export function isCleared(rights: string): boolean {
 export function budget(duration: number, style: Style): { min: number; max: number } {
   const short = duration <= 90;
   const every: Record<Style, [slow: number, fast: number]> = short
-    ? { dry: [Infinity, 60], balanced: [40, 25], chaotic: [10, 4] }
-    : { dry: [240, 120], balanced: [90, 30], chaotic: [30, 10] };
+    ? { dry: [Infinity, 60], balanced: [40, 25], chaotic: [10, 4], narrated: [12, 6] }
+    : { dry: [240, 120], balanced: [90, 30], chaotic: [30, 10], narrated: [15, 7] };
   const [slow, fast] = every[style];
   const max = Math.max(style === 'dry' || duration < 10 ? 1 : 2, Math.round(duration / fast));
   return { min: Math.min(max, Math.max(style === 'dry' ? 0 : 1, Math.floor(duration / slow))), max };
 }
 
 /** Overlay box (fractions of the canvas) inside the safe area for an asset of the given shape. */
-export function overlayBox(canvas: Canvas, asset: { width?: number; height?: number }, size = OVERLAY_SIZE, position: Position = 'top-right') {
+export function overlayBox(canvas: Canvas, asset: { width?: number; height?: number; grounded?: boolean }, size = OVERLAY_SIZE, position: Position = asset.grounded ? 'bottom-right' : 'top-right') {
   const vertical = canvas.height > canvas.width;
   const ratio = asset.width && asset.height ? asset.height / asset.width : 1;
   let w = Math.min(size, 1 - 2 * SAFE_MARGIN);
   let h = (w * canvas.width * ratio) / canvas.height;
-  const bottom = vertical ? VERTICAL_BOTTOM_UNSAFE : SAFE_MARGIN;
+  const stands = asset.grounded && !vertical && position.startsWith('bottom');
+  const bottom = vertical ? VERTICAL_BOTTOM_UNSAFE : stands ? 0 : SAFE_MARGIN;
   const roomH = 1 - SAFE_MARGIN - bottom;
   if (h > roomH) {
     w *= roomH / h;

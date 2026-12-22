@@ -28,6 +28,7 @@ Adding memes to a video, whether it is finished or you are still making it: work
 4. pick_memes {dir, picks}: downloads, trims, sizes and level-matches them, and shows the real frames. Confirm the right ones and reject the wrong ones.
 5. place_memes {dir, export, render}: exact timing, volume and position, a check for mistakes, code for the editor in use, and before/during/after frames.
 6. Before the final render, show the user the draft with a line per meme and ask once: keep all, change some, or remove some? Skip this if they asked for no questions.
+A quick voice-over covered in pictures (news, explainers) wants style narrated in step 1: memes are silent and never stop the voice.
 Timing, loudness, spacing and safe areas are computed. Spend your effort on which moments are funny.
 
 Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming.
@@ -150,7 +151,7 @@ export function createServer(): McpServer {
     'preview_meme',
     {
       title: 'Preview meme',
-      description: 'Look at a meme. Pass path (a local file from fetch_meme or prepare_meme) for a 4-frame contact sheet that shows the content and framing; the caption says whether it is transparent. Pass id to look before downloading: items with a direct mp4 also get a contact sheet, but index and YouTube items only show the video thumbnail, which cannot confirm the moment, watermarks or aspect ratio. Sounds have no preview; go by title and duration.',
+      description: 'Look at a meme. Pass path (a local file from fetch_meme or prepare_meme) for a contact sheet that shows the content and framing; the caption gives the time of each frame and says whether it is transparent. Pass id to look before downloading: items with a direct mp4 also get a contact sheet, but index and YouTube items only show the video thumbnail, which cannot confirm the moment, watermarks or aspect ratio. Sounds have no preview; go by title and duration.',
       inputSchema: {
         id: z.string().optional().describe('Meme id from search. Pass this or path.'),
         path: z.string().optional().describe('Local file path. Used if both are given.'),
@@ -202,7 +203,7 @@ export function createServer(): McpServer {
     {
       title: 'Prepare meme for editing',
       description:
-        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto"), remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
+        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto"), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
       inputSchema: {
         input: z.string().describe('Path to a local file (e.g. the path returned by fetch_meme).'),
         output: z.string().optional().describe('Output path. Default: next to the input with a suffix, or in the grep-meme cache if the input is a cached file.'),
@@ -213,6 +214,9 @@ export function createServer(): McpServer {
         similarity: z.number().min(0.01).max(1).optional().describe('Key tolerance (default 0.13). Raise if green fringes remain.'),
         blend: z.number().min(0).max(1).optional().describe('Edge softness (default 0.06).'),
         auto_crop: z.boolean().optional().describe('Remove letterbox/black bars.'),
+        cutout: z.boolean().optional().describe('Still pictures: take the background away (use png or webp output).'),
+        label: z.string().max(80).optional().describe('Words drawn on the picture, white with a black outline, in any script.'),
+        label_at: z.enum(['top', 'bottom']).optional().describe('Default bottom.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
         width: z.number().int().optional(),
@@ -238,6 +242,9 @@ export function createServer(): McpServer {
           similarity: a.similarity,
           blend: a.blend,
           autoCrop: a.auto_crop,
+          cutout: a.cutout,
+          label: a.label,
+          labelAt: a.label_at,
           aspect: a.aspect,
           fit: a.fit,
           width: a.width,
@@ -302,7 +309,7 @@ export function createServer(): McpServer {
         region: z.string().optional().describe('ISO country code (IN, US…) or GLOBAL.'),
         origin: z.object({ type: z.enum(['film', 'tv', 'web-series', 'viral', 'news', 'game', 'anime', 'music', 'ad', 'stream', 'other']), name: z.string().optional(), year: z.number().int().optional() }).optional(),
         search: z.string().optional().describe('YouTube search query that finds a short upload of this meme.'),
-        url: z.string().optional(),
+        url: z.string().optional().describe('Pinned video page, or for kind image the direct link of a picture (.png, .jpg, .webp).'),
         start: z.number().optional(),
         end: z.number().optional(),
         max_duration: z.number().optional(),
@@ -365,7 +372,7 @@ function registerEditTools(server: McpServer): void {
         transcribe: z.boolean().optional().describe('false skips speech recognition. true also transcribes videos over 20 minutes.'),
         language: z.string().optional().describe('ISO 639-1 language of the video, e.g. "en", "es", "hi". Detected if omitted.'),
         region: z.string().optional().describe('ISO country of the audience, e.g. "BR", only if the video targets one. Hides memes tagged with other countries.'),
-        style: z.enum(STYLES).optional().describe('How often memes appear. dry: rare. balanced (default): one or two in a short, one every 30-90 s in a long video. chaotic: every few seconds.'),
+        style: z.enum(STYLES).optional().describe('How often memes appear. dry: rare. balanced (default): one or two in a short, one every 30-90 s in a long video. chaotic: every few seconds. narrated: for a quick voice-over covered in pictures, as in news and explainers: one every 6-12 s, silent, and the voice never stops for them.'),
         purpose: z.enum(['personal', 'commercial']).optional().describe('commercial (ads, sponsored or brand videos) offers only memes that are cleared for it. Default personal.'),
         canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().positive(), duration: z.number().positive() }).partial().optional().describe('Size, fps and length of the film, while there is no picture to read them from. Remembered for the next call.'),
       },
@@ -387,14 +394,14 @@ function registerEditTools(server: McpServer): void {
     {
       title: 'Cast memes for beats',
       description:
-        'Step 3 of adding memes to a video, after you have chosen the moments. Pass every beat in one call. Searches all sources for each, ranks everything together (fit to the moment, language, length, transparency, what worked or was rejected before, what you used recently) and returns lettered candidates with reasons and one picture. Send a beat id again to replace it.',
+        'Step 3 of adding memes to a video, after you have chosen the moments. Pass every beat in one call. Searches all sources for each, ranks everything together (fit to the moment, language, length, transparency, what worked or was rejected before, what you used recently) and returns lettered candidates with reasons and one picture. Send a beat id again to replace it. If only its timing changed (same role, moment and queries), it moves and keeps its clip.',
       inputSchema: {
         dir: dirSchema,
         beats: z
           .array(
             z.object({
               id: z.string().optional().describe('Short name such as "friday-boom". Reuse it to replace that beat.'),
-              role: z.enum(ROLES).describe('cutaway: a clip fills the screen. overlay: a sticker or GIF on top. sound: a sound effect only. zoom: punch in on the video itself; needs no clip and no rights.'),
+              role: z.enum(ROLES).describe('cutaway: a clip fills the screen. overlay: a sticker, GIF or cut-out picture on top. sound: a sound effect only. zoom: punch in on the video itself; needs no clip and no rights.'),
               after_line: z.number().int().positive().optional().describe('React after this line. The usual choice for cutaways and overlays.'),
               on_line: z.number().int().positive().optional().describe('Land on the start of this line.'),
               on_word: z.string().optional().describe('With on_line: land on this word. Best for zooms and hits.'),
@@ -403,16 +410,17 @@ function registerEditTools(server: McpServer): void {
               moment: z.string().min(3).describe('What happens here and what the reaction should say, e.g. "she insists it is a feature; nobody believes her". Used to judge how well a meme fits.'),
               queries: z.array(z.string()).max(4).optional().describe('1-3 searches of 2-6 words from different angles: a quote, a named meme, a feeling. Default: the moment itself.'),
               kinds: z.array(z.enum(KINDS)).optional().describe('Only to override what the role implies.'),
-              hold: z.number().min(0.1).max(30).optional().describe('Seconds on screen. Default by role: cutaway 2.5, overlay 1.8, sound 1.5, zoom 0.5.'),
-              position: z.enum(POSITIONS).optional().describe('Overlays only. Default top-right. Pick a corner away from faces and captions.'),
+              hold: z.number().min(0.1).max(30).optional().describe('Seconds on screen. Default by role: cutaway 2.5, overlay 1.8, sound 1.5, zoom 0.5 (narrated: 2 for pictures).'),
+              position: z.enum(POSITIONS).optional().describe('Overlays only. Default top-right, or standing on the bottom edge for people cut off below. Pick a corner away from faces and captions.'),
               size: z.number().min(0.05).max(3).optional().describe('Overlay width as a fraction of the frame (default 0.35), or zoom scale (default 1.2).'),
               mode: z.enum(['over', 'insert']).optional().describe('Cutaways only. over: covers the picture while the video runs on. insert: the video pauses for the clip. Chosen automatically so two voices never overlap.'),
-              mute: z.boolean().optional().describe('Drop the sound of the clip.'),
+              mute: z.boolean().optional().describe('Drop the sound of the clip. In style narrated that is the default; false keeps the sound.'),
+              label: z.string().max(80).optional().describe('Words drawn on the meme, e.g. "MY WEEKEND PROJECT" on a smug face. A label ties a known picture to this story; two to four words read best.'),
             }),
           )
           .default([]),
         remove: z.array(z.string()).optional().describe('Ids of beats to delete from the plan.'),
-        per_beat: z.number().int().min(1).max(5).default(3),
+        per_beat: z.number().int().min(1).max(5).optional().describe('Candidates per beat. Default 3.'),
         sources: z.array(z.enum(SOURCES)).optional().describe('Restrict to specific sources.'),
       },
       annotations: { openWorldHint: true },
@@ -433,7 +441,7 @@ function registerEditTools(server: McpServer): void {
     {
       title: 'Pick, confirm or reject memes',
       description:
-        'Step 4 of adding memes to a video. picks: downloads each choice, finds the strongest moment, trims it, fits it to the video, keys green screens, measures loudness, and returns frames of the finished file, plus what is said in it. Look at the frames, then call again with confirm for the right ones and reject for the wrong ones. Rejecting fetches another and that video is never used for that meme again; confirming an index meme keeps its exact video and trim for future projects. A pick with only hold, position, size, mode or mute adjusts a clip you already have.',
+        'Step 4 of adding memes to a video. picks: downloads each choice, finds the strongest moment, trims it, fits it to the video, keys green screens, cuts people and drawings out of still pictures, draws labels, measures loudness, and returns frames of the finished file, plus what is said in it. Look at the frames, then call again with confirm for the right ones and reject for the wrong ones. Rejecting fetches another and that video is never used for that meme again; confirming an index meme keeps its exact video and trim for future projects. A pick with only offset, hold, position, size, mode or mute adjusts a clip you already have.',
       inputSchema: {
         dir: dirSchema,
         picks: z
@@ -445,11 +453,15 @@ function registerEditTools(server: McpServer): void {
               file: z.string().optional().describe('Instead of choice: a file on this machine.'),
               start: z.number().min(0).optional().describe('Seconds in the source. Default: found automatically.'),
               end: z.number().positive().optional(),
+              offset: z.number().min(-10).max(10).optional().describe('Move it by this many seconds from its anchor.'),
               hold: z.number().min(0.1).max(30).optional(),
               position: z.enum(POSITIONS).optional(),
               size: z.number().min(0.05).max(3).optional(),
               mode: z.enum(['over', 'insert']).optional(),
               mute: z.boolean().optional(),
+              label: z.string().max(80).optional().describe('Words drawn on the meme, white with a black outline, in any script. "" removes them.'),
+              label_at: z.enum(['top', 'bottom']).optional().describe('Default bottom.'),
+              cutout: z.boolean().optional().describe('Overlays made from a still picture lose their background; false keeps it. The first photo downloads a model of about 45 MB.'),
               fit: z.enum(['cover', 'contain', 'blur']).optional().describe('Cutaways. Default: crop to fill if little is lost, else the whole frame over a blurred copy.'),
               crop: z.boolean().optional().describe('Remove black bars (default true for cutaways).'),
             }),
@@ -464,7 +476,7 @@ function registerEditTools(server: McpServer): void {
       withPlanLock(a.dir, async () => {
         try {
           if (!a.picks?.length && !a.confirm?.length && !a.reject?.length) throw new Error('Pass picks, confirm or reject.');
-          const r = await pickMemes(a);
+          const r = await pickMemes({ ...a, picks: a.picks?.map(({ label_at, ...p }) => ({ ...p, labelAt: label_at })) });
           return show(describePicks({ ...r, hasImage: !!r.image }), r.image);
         } catch (e) {
           return fail(e);
@@ -477,7 +489,7 @@ function registerEditTools(server: McpServer): void {
     {
       title: 'Place memes in the video',
       description:
-        'Step 5 of adding memes to a video. Turns confirmed beats into exact frames, volumes and positions, and checks for clips that overlap, talk over the speaker, repeat, or are too many. Mistakes stop it; judgement calls come back as warnings. Always writes cues.md with credits. export writes code for the editor in use; render produces an mp4 next to the original (never over it) and shows each beat just before, during and just after.',
+        'Step 5 of adding memes to a video. Turns confirmed beats into exact frames, volumes and positions, and checks for clips that overlap, talk over the speaker, repeat, or are too many. Mistakes stop it; judgement calls come back as warnings. Always writes cues.md with credits. export writes code for the editor in use; render produces an mp4 next to the original (never over it) and shows each beat just before, its first and last frame, and just after.',
       inputSchema: {
         dir: dirSchema,
         export: z.array(z.enum(EXPORTS)).optional().describe('remotion: MemeTrack.tsx, a component to wrap the finished composition in. hyperframes: memes.html, clips to paste into the root composition. cues.md is always written, for editing by hand.'),

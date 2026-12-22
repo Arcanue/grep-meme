@@ -91,6 +91,10 @@ export const settings = {
   /** Offline speech recognition, used to read a video that comes without a transcript. */
   asr: flag('GREP_MEME_ASR', true),
   asrModel: env('GREP_MEME_ASR_MODEL') ?? 'onnx-community/whisper-base_timestamped',
+  /** Take the background off still pictures on this machine (downloads a model of about 45 MB on first use). */
+  cutout: flag('GREP_MEME_CUTOUT', true),
+  cutoutModel: env('GREP_MEME_CUTOUT_MODEL') ?? 'onnx-community/ormbg-ONNX',
+  cutoutDtype: env('GREP_MEME_CUTOUT_DTYPE') ?? 'uint8',
   timeoutMs: Number(env('GREP_MEME_TIMEOUT_MS') ?? 8000),
 };
 

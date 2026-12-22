@@ -127,12 +127,12 @@ export async function renderTimeline(dir: string, t: Timeline, video: VideoMap, 
   return { path: out, duration: done.duration ?? 0, ...level };
 }
 
-/** Three frames per beat from the finished video: just before, during and just after. */
+/** Four frames per beat from the finished video: just before, its first and last, and just after. */
 export async function reviewSheet(file: string, t: Timeline): Promise<{ image: Buffer; rows: string[] }> {
   const step = 2 / t.canvas.fps;
   const shown = t.items.filter((i) => i.role !== 'sound');
   const items = shown.length ? shown : t.items;
   const clamp = (x: number) => Math.min(Math.max(0, x), t.total - step);
-  const cells: Cell[][] = items.map((i) => [i.at - step * 1.5, i.at + i.hold / 2, i.at + i.hold + step].map((at) => ({ src: file, at: clamp(at) })));
+  const cells: Cell[][] = items.map((i) => [i.at - step * 1.5, i.at + Math.min(0.15, i.hold / 3), i.at + i.hold - step * 1.5, i.at + i.hold + step].map((at) => ({ src: file, at: clamp(at) })));
   return { image: await sheet(cells, cellFor(t.canvas.width, t.canvas.height, 260)), rows: items.map((i) => i.beat) };
 }

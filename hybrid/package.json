@@ -9,6 +9,7 @@
   "files": [
     "dist",
     "index",
+    "assets",
     "README.md",
     "LICENSE"
   ],
@@ -47,6 +48,7 @@
     "@huggingface/transformers": "^4.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "minisearch": "^7.2.0",
+    "sharp": "^0.35.6",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },

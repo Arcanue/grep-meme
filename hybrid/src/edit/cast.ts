@@ -7,7 +7,7 @@ import { cosine, embed } from '../search/semantic.ts';
 import type { Kind, MemeResult, SourceName } from '../types.ts';
 import { localPath, log, mapLimit, overlap, tokens } from '../util.ts';
 import { loadPlan, savePlan } from './plan.ts';
-import { HOLD, ROLE_KINDS, budget, isCleared } from './rules.ts';
+import { budget, holdFor, isCleared, kindsFor } from './rules.ts';
 import { sheet, type Cell } from './sheet.ts';
 import { clock, wordTime } from './transcript.ts';
 import { momentsOf } from './place.ts';
@@ -29,6 +29,7 @@ export interface BeatInput {
   size?: number;
   mode?: 'over' | 'insert';
   mute?: boolean;
+  label?: string;
 }
 
 export interface CastOptions {
@@ -77,6 +78,7 @@ function toBeat(input: BeatInput, plan: MemePlan, id: string): Beat {
     ...(input.size ? { size: input.size } : {}),
     ...(input.mode ? { mode: input.mode } : {}),
     ...(input.mute !== undefined ? { mute: input.mute } : {}),
+    ...(input.label?.trim() ? { label: input.label.trim() } : {}),
     candidates: [],
   };
 }
@@ -116,7 +118,7 @@ function judge(r: MemeResult, fit: number, beat: Beat, plan: MemePlan, project: 
   else if (r.source === 'packs') score += 0.12;
   if (r.quote) why.push(`says "${r.quote.slice(0, 60)}"`);
 
-  const { ideal, max } = HOLD[beat.role];
+  const { ideal, max } = holdFor(beat.role, plan.style);
   if (r.duration) {
     if (r.duration <= Math.max(max, ideal * 2)) score += 0.08;
     else if (r.duration > 20) score -= 0.08;
@@ -126,6 +128,7 @@ function judge(r: MemeResult, fit: number, beat: Beat, plan: MemePlan, project: 
       score += 0.12;
       why.push('transparent');
     } else if (r.greenScreen) why.push('green screen, will be keyed');
+    else if (r.kind === 'image' && settings.cutout) why.push('picture, background will be removed');
     else score -= 0.15;
   }
   const lang = plan.audience.language;
@@ -149,7 +152,7 @@ function playable(r: MemeResult, beat: Beat): boolean {
 }
 
 async function poolFor(beat: Beat, plan: MemePlan, sources: SourceName[] | undefined, errors: Set<string>): Promise<MemeResult[]> {
-  const kinds = beat.kinds ?? ROLE_KINDS[beat.role];
+  const kinds = beat.kinds ?? kindsFor(beat.role, plan.style);
   const commercial = plan.purpose === 'commercial';
   const allowed = commercial ? CLEARABLE.filter((s) => !sources?.length || sources.includes(s)) : sources;
   const byId = new Map<string, MemeResult>();
@@ -183,9 +186,22 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
     return toBeat(input, plan, id);
   });
 
+  // Same joke, other timing: keep the clip that was already picked and looked at.
+  const kept = new Set<Beat>();
+  for (const beat of cast) {
+    const old = plan.beats.find((b) => b.id === beat.id);
+    if (!old?.asset || o.sources?.length || o.perBeat) continue;
+    if (old.role !== beat.role || old.moment !== beat.moment || String(old.queries) !== String(beat.queries) || String(old.kinds) !== String(beat.kinds)) continue;
+    // What is baked into the file stays; pick_memes changes that.
+    Object.assign(beat, { candidates: old.candidates, picked: old.picked, asset: old.asset }, old.label ? { label: old.label } : {}, old.labelAt ? { labelAt: old.labelAt } : {}, old.cutout !== undefined ? { cutout: old.cutout } : {});
+    if (!old.label) delete beat.label;
+    kept.add(beat);
+  }
+
   const errors = new Set<string>();
   const pools = await mapLimit(cast, 3, async (beat) => {
-    if (!(beat.kinds ?? ROLE_KINDS[beat.role]).length) return [] as Scored[];
+    if (kept.has(beat)) return [] as Scored[];
+    if (!(beat.kinds ?? kindsFor(beat.role, plan.style)).length) return [] as Scored[];
     const pool = await poolFor(beat, plan, o.sources, errors);
     const fit = await fits(beat, pool);
     return pool.map((r, i) => judge(r, fit[i]!, beat, plan, project)).sort((a, b) => b.score - a.score);
@@ -204,7 +220,9 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
     const titles = new Set<string>();
     const list = scored.filter((s) => {
       // "Sus (bubble sticker)" and "Sus (classic sticker)" are one idea; offer it once.
-      const key = tokens(s.r.title.replace(/\([^)]*\)/g, ' ')).sort().join(' ') || tokens(s.r.title).sort().join(' ') || s.r.id;
+      // A picture of the dog and a sticker of its words are two.
+      const name = tokens(s.r.title.replace(/\([^)]*\)/g, ' ')).sort().join(' ') || tokens(s.r.title).sort().join(' ') || s.r.id;
+      const key = `${name}|${s.r.kind === 'image'}`;
       return titles.has(key) ? false : (titles.add(key), true);
     }).slice(0, per);
     if (list[0]) taking.set(list[0].r.id, cast[i]!.id);
@@ -224,11 +242,11 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
   });
 
   cast.forEach((beat, i) => {
-    beat.candidates = shortlists[i]!
+    if (!kept.has(beat)) beat.candidates = shortlists[i]!
       .map((s) => {
         const v = resolved.get(s.r.id) ?? (s.r.recipe?.url ? { url: s.r.recipe.url, title: s.r.title, weak: false } : undefined);
         const why = [...s.why, ...(v?.weak ? [`finds "${v.title?.slice(0, 70)}", which may be the wrong video`] : [])];
-        return { s, v, why, score: s.score - (v?.weak ? 0.15 : 0) - (s.r.source === 'index' && !v ? 0.3 : 0) };
+        return { s, v, why, score: s.score - (v?.weak ? 0.15 : 0) - (s.r.source === 'index' && s.r.recipe && !v ? 0.3 : 0) };
       })
       .sort((a, b) => b.score - a.score)
       .map(({ s, v, why, score }, k) => ({
@@ -252,7 +270,7 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
   });
   savePlan(o.dir, plan);
 
-  const rows = cast.filter((b) => b.candidates.length);
+  const rows = cast.filter((b) => b.candidates.length && !kept.has(b));
   const cells: Cell[][] = await Promise.all(rows.map((b) => Promise.all(b.candidates.map(picture))));
   const image = rows.length ? await sheet(cells, { w: 240, h: 136 }).catch(() => undefined) : undefined;
   return { plan, image, rows: rows.map((b) => b.id), cast, errors: [...errors] };
@@ -274,9 +292,20 @@ async function picture(c: Candidate): Promise<Cell> {
 
 export function describeCast(o: { plan: MemePlan; cast: Beat[]; rows: string[]; errors: string[]; hasImage: boolean }): string {
   const out: string[] = [];
+  // The words around the anchor, not the end of a long line.
+  const quote = (b: Beat) => {
+    const text = b.anchorText!;
+    if (b.afterLine) return text.slice(-50);
+    const i = b.onWord ? Math.max(0, text.toLowerCase().indexOf(b.onWord.toLowerCase())) : 0;
+    return text.slice(Math.max(0, i - 20), i + 40);
+  };
   for (const b of o.cast) {
     const anchor = b.at !== undefined ? `at ${clock(b.at)}` : b.afterLine ? `after line ${b.afterLine}` : `on line ${b.onLine}${b.onWord ? `, on "${b.onWord}"` : ''}`;
-    out.push(`${b.id} · ${b.role} · ${anchor}${b.anchorText ? ` ("${b.anchorText.slice(-50)}")` : ''}`);
+    out.push(`${b.id} · ${b.role} · ${anchor}${b.anchorText ? ` ("${quote(b)}")` : ''}`);
+    if (b.asset) {
+      out.push(`  Moved. Keeps "${b.asset.title}"${b.asset.confirmed ? ', confirmed' : ''}.`);
+      continue;
+    }
     if (b.role === 'zoom') out.push('  Uses the video itself. Nothing to pick.');
     else if (!b.candidates.length) out.push('  Nothing found. Try other words for the moment, a different role, or drop this beat.');
     for (const c of b.candidates) out.push(`  ${c.key}  ${c.title} · ${c.id}${c.duration ? ` · ${c.duration}s` : ''}${c.language ? ` · ${c.language}` : ''} · ${c.rights} · score ${c.score}${c.why.length ? `\n     ${c.why.join('; ')}` : ''}`);
@@ -284,7 +313,7 @@ export function describeCast(o: { plan: MemePlan; cast: Beat[]; rows: string[]; 
   const m = momentsOf(o.plan);
   const b = budget(o.plan.video.canvas.duration, o.plan.style);
   out.push('', `The plan now has ${m} meme moment(s); ${o.plan.style} style suits ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} at this length.${m > b.max ? ' Cut the weakest ones.' : ''}`);
-  if (o.hasImage) out.push(`Image: one row per beat (${o.rows.join(', ')}), candidates A, B, C left to right. Sounds from packs show a waveform; grey means no picture.`);
+  if (o.hasImage) out.push(`Image: one row per beat (${o.rows.join(', ')}), candidates left to right in the order of their letters. Sounds from packs show a waveform; grey means no picture.`);
   for (const e of o.errors) out.push(`Note: ${e}`);
   return out.join('\n');
 }

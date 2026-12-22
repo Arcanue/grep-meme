@@ -1,15 +1,20 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { hash } from '../util.ts';
 import { requireFfmpeg, run, runBuffer } from './bin.ts';
+import { labelImage } from './label.ts';
 import { inputArgs, probe, type ProbeInfo } from './probe.ts';
+import { readStill } from './still.ts';
 
 export const VIDEO_FORMATS = ['mp4', 'webm', 'mov', 'gif'] as const;
 export const AUDIO_FORMATS = ['mp3', 'wav', 'm4a', 'ogg'] as const;
 export const IMAGE_FORMATS = ['png', 'jpg', 'webp'] as const;
 export type OutFormat = (typeof VIDEO_FORMATS)[number] | (typeof AUDIO_FORMATS)[number] | (typeof IMAGE_FORMATS)[number];
 export const ALL_FORMATS = [...VIDEO_FORMATS, ...AUDIO_FORMATS, ...IMAGE_FORMATS] as const;
+
+export const isStill = (file: string) => /\.(png|jpe?g|webp)$/i.test(file);
 
 export const ASPECTS: Record<string, [number, number]> = {
   '9:16': [1080, 1920],
@@ -52,12 +57,25 @@ export interface PrepOptions {
   fadeOut?: number;
   /** Turn a still image into a clip of this many seconds. */
   stillSeconds?: number;
+  /** Still pictures: take the background away. */
+  cutout?: boolean;
+  /** Words drawn onto the picture: white with a black outline. */
+  label?: string;
+  labelAt?: 'top' | 'bottom';
+  /** Free space between the words and the edge, as a share of the height. */
+  labelMargin?: number;
+  /** Transparent pictures: make room for the words next to the picture instead of covering it. */
+  labelOutside?: boolean;
+  /** With chromaKey: crop to the subject, so a small figure on a big green screen isn't placed tiny. */
+  tight?: boolean;
 }
 
 export interface PrepResult {
   path: string;
   format: OutFormat;
   keyColor?: string;
+  /** With `tight`: the subject runs out of the bottom of the frame. */
+  cutOffBelow?: boolean;
   info: ProbeInfo;
   notes: string[];
 }
@@ -115,6 +133,31 @@ async function detectCrop(input: string, start = 0): Promise<string | undefined>
   return all.at(-1)?.[1];
 }
 
+/** Where anything is visible after keying, over the whole window. (cropdetect averages rows, so it misses small figures.) */
+async function subjectBox(input: string, start: number, seconds: number, keyed: string[], size: { width: number; height: number }): Promise<{ w: number; h: number; x: number; y: number } | undefined> {
+  const { ffmpeg } = requireFfmpeg();
+  const W = 160;
+  const H = Math.max(2, Math.round((W * size.height) / size.width));
+  const buf = await runBuffer(ffmpeg, ['-v', 'error', '-ss', String(start), ...inputArgs(input), '-t', String(seconds), '-vf', [...keyed, 'alphaextract', 'fps=6', `scale=${W}:${H}:flags=area`].join(','), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], 60_000).catch(() => undefined);
+  if (!buf?.length) return undefined;
+  let [left, right, top, bottom] = [W, -1, H, -1];
+  for (let f = 0; f + W * H <= buf.length; f += W * H) {
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        // Two in a row: single specks are noise in the green.
+        if (buf[f + y * W + x]! < 100 || (x > 0 ? buf[f + y * W + x - 1]! : 0) + (x < W - 1 ? buf[f + y * W + x + 1]! : 0) < 60) continue;
+        [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+      }
+    }
+  }
+  if (right < left) return undefined;
+  const even = (n: number) => Math.floor(n / 2) * 2;
+  const [sx, sy] = [size.width / W, size.height / H];
+  const x = Math.max(0, even(left * sx - 1));
+  const y = Math.max(0, even(top * sy - 1));
+  return { x, y, w: even(Math.min(size.width - x, (right + 1) * sx - x + 2)), h: even(Math.min(size.height - y, (bottom + 1) * sy - y + 2)) };
+}
+
 /** Filter that widens or folds any sound to stereo without changing how loud it is heard. */
 export const toStereo = (channels?: number): string => (channels === 1 ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo');
 
@@ -166,6 +209,34 @@ function encodeArgs(fmt: OutFormat, alpha: boolean, hasAudio: boolean): string[]
  * fades → loudness → encode. Everything optional; output is a new file (input is never modified).
  */
 export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
+  if (!o.cutout && !o.label?.trim()) return prepare(o);
+  const temp = mkdtempSync(join(tmpdir(), 'grep-meme-prep-'));
+  try {
+    if (!o.cutout) return await prepare(o, { temp });
+    if (!isStill(o.input)) {
+      const r = await prepare(o, { temp });
+      return { ...r, notes: ['cutout works on still pictures; a moving clip needs a green or blue screen (chroma_key)', ...r.notes] };
+    }
+    if (!existsSync(resolve(o.input))) throw new Error(`Input not found: ${resolve(o.input)}`);
+    const still = await readStill(resolve(o.input), { cutout: true, trim: true });
+    const input = join(temp, 'cut.png');
+    writeFileSync(input, still.png);
+    const format = outFormat(o);
+    const r = await prepare({ ...o, output: o.output ?? defaultOut(o, format), format, input }, { temp });
+    return { ...r, notes: [still.via ? `background removed (${still.via})` : 'the background could not be removed; the picture is unchanged', ...r.notes] };
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+/** What the caller asked for, or a format that can hold what they gave us. */
+function outFormat(o: PrepOptions): OutFormat {
+  const ext = extname(o.output ?? o.input).slice(1).toLowerCase();
+  const fmt = o.format ?? ((ALL_FORMATS as readonly string[]).includes(ext) ? (ext as OutFormat) : 'png');
+  return o.cutout && fmt === 'jpg' ? 'png' : o.cutout && fmt === 'mp4' ? 'webm' : fmt;
+}
+
+async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepResult> {
   const { ffmpeg } = requireFfmpeg();
   const input = resolve(o.input);
   if (!existsSync(input)) throw new Error(`Input not found: ${input}`);
@@ -212,7 +283,12 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   const outDur = srcEnd !== undefined ? Math.max(0, (srcEnd - start) / speed) : undefined;
 
   const vf: string[] = [];
+  /** After the words are on: they fade with the picture. */
+  const last: string[] = [];
   const af: string[] = [];
+  let words: string | undefined;
+  let cutOffBelow = false;
+  let size = { width: src.width ?? 0, height: src.height ?? 0 };
 
   if (src.hasVideo && !isAudioOut) {
     if (speed !== 1) vf.push(`setpts=PTS/${speed}`);
@@ -220,6 +296,8 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       const crop = await detectCrop(input, start);
       if (crop && src.width && src.height && looksLikeBars(crop, src.width, src.height)) {
         vf.push(`crop=${crop}`);
+        const [w, h] = crop.split(':').map(Number);
+        size = { width: w!, height: h! };
         notes.push(`auto-cropped black bars (crop=${crop})`);
       }
     }
@@ -228,6 +306,14 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       if (o.despill !== false) {
         const kind = parseInt(keyColor.slice(4, 6), 16) >= parseInt(keyColor.slice(6, 8), 16) ? 'green' : 'blue';
         vf.push(`despill=type=${kind}`);
+      }
+      if (o.tight && src.width && src.height) {
+        const box = await subjectBox(input, start, Math.min(10, (outDur ?? 3) * speed), vf.filter((f) => !f.startsWith('setpts')), size);
+        if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
+          cutOffBelow = box.y + box.h >= size.height * 0.985;
+          vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
+          size = { width: box.w, height: box.h };
+        }
       }
     }
     let W = o.width;
@@ -258,11 +344,24 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       vf.push('scale=trunc(iw/2)*2:trunc(ih/2)*2');
     }
     if (o.fps) vf.push(`fps=${o.fps}`);
-    if (o.fadeIn) vf.push(`fade=t=in:st=0:d=${o.fadeIn}${alpha ? ':alpha=1' : ''}`);
-    if (o.fadeOut && outDur) vf.push(`fade=t=out:st=${Math.max(0, outDur - o.fadeOut).toFixed(3)}:d=${o.fadeOut}${alpha ? ':alpha=1' : ''}`);
+    if (W && H) size = { width: W, height: H };
+    else if (W || H) size = W ? { width: W, height: (W * size.height) / size.width } : { width: (H! * size.width) / size.height, height: H! };
+    if (extra && o.label?.trim() && size.width && size.height) {
+      const margin = o.labelMargin ?? 0.03;
+      // Wide pictures get a line of text under them, tall ones a block; never more than a quarter of the height.
+      const label = await labelImage(o.label, { width: size.width * (margin > 0.05 ? 1 - 2 * margin : 0.98), height: size.height * 0.24 });
+      words = join(extra.temp, 'label.png');
+      writeFileSync(words, label.png);
+      if (o.labelOutside && alpha) {
+        const room = Math.round(label.height * 0.42) * 2;
+        vf.push('format=rgba', `pad=iw:ih+${room}:0:${o.labelAt === 'top' ? room : 0}:color=black@0`);
+      }
+    }
+    if (o.fadeIn) last.push(`fade=t=in:st=0:d=${o.fadeIn}${alpha ? ':alpha=1' : ''}`);
+    if (o.fadeOut && outDur) last.push(`fade=t=out:st=${Math.max(0, outDur - o.fadeOut).toFixed(3)}:d=${o.fadeOut}${alpha ? ':alpha=1' : ''}`);
     if (fmt === 'gif') {
       const gw = W ? '' : `,scale='min(480,iw)':-2:flags=lanczos`;
-      vf.push(`fps=${o.fps ?? 15}${gw},split[s0][s1];[s0]palettegen=reserve_transparent=1:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:alpha_threshold=128`);
+      last.push(`fps=${o.fps ?? 15}${gw},split[s0][s1];[s0]palettegen=reserve_transparent=1:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4:alpha_threshold=128`);
     }
   }
 
@@ -282,7 +381,10 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   if (o.end !== undefined) args.push('-to', String(o.end));
   if (o.stillSeconds) args.push('-loop', '1', '-framerate', String(o.fps ?? 30), '-t', String(o.stillSeconds));
   args.push(...inputArgs(input));
-  if (vf.length && !isAudioOut) args.push(fmt === 'gif' ? '-filter_complex' : '-vf', vf.join(','));
+  if (words) {
+    const y = o.labelAt === 'top' ? `H*${o.labelMargin ?? 0.03}` : `H-h-H*${o.labelMargin ?? 0.03}`;
+    args.push('-i', words, '-filter_complex', `[0:v]${[...vf, ...(alpha ? ['format=rgba'] : [])].join(',') || 'null'}[pic];[pic][1:v]${[`overlay=(W-w)/2:${y}:format=auto`, ...last].join(',')}[out]`, '-map', '[out]', ...(keepAudio ? ['-map', '0:a:0'] : []));
+  } else if ((vf.length || last.length) && !isAudioOut) args.push(fmt === 'gif' ? '-filter_complex' : '-vf', [...vf, ...last].join(','));
   if (af.length) args.push('-af', af.join(','));
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
@@ -290,5 +392,5 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });
   if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.slice(-800)}`);
   const info = await probe(out);
-  return { path: out, format: fmt, keyColor, info, notes };
+  return { path: out, format: fmt, keyColor, info, notes, ...(cutOffBelow ? { cutOffBelow } : {}) };
 }

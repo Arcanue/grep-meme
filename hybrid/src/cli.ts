@@ -12,7 +12,7 @@ Usage: grep-meme <command> [options]
 Add memes to a video (one folder holds the plan and the clips):
   read <dir> [video|voice]    Read what exists so far [--transcript f.srt|script.txt] [--scenes s.json] [--size 1080x1920@30]
                                                       [--duration 20] [--lang es] [--region BR]
-                                                      [--style dry|balanced|chaotic] [--commercial]
+                                                      [--style dry|balanced|chaotic|narrated] [--commercial]
   cast <dir> --from b.json    Find candidates for a list of beats (same fields as the cast_memes tool)
   pick <dir> --from p.json    {"picks": [...], "confirm": [...], "reject": [...]}
   place <dir>                 Check and place         [--export remotion,hyperframes] [--render draft|final] [--out f.mp4]
@@ -27,7 +27,8 @@ Find and prepare single memes:
   fetch <id|url>              Download a meme       [--format mp4|webm|mov|gif|mp3|wav|png|original]
                                                    [--start s] [--end s] [--dest dir] [--name file]
   prep <file>                 Prepare for editing   [--key auto|green|blue|#hex] [--aspect 9:16] [--fit cover|contain|blur]
-                                                   [--format webm|mov|mp4|gif|mp3] [--start s] [--end s] [--crop]
+                                                   [--format webm|mov|mp4|gif|mp3|png] [--start s] [--end s] [--crop]
+                                                   [--cutout] [--label "TEXT"] [--label-at top|bottom]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
   sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
@@ -38,7 +39,7 @@ Find and prepare single memes:
   check-links [dir]           Verify every entry's source still resolves (uses yt-dlp)  [--only id1,id2]
 
 Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_HOME, GREP_MEME_SOURCES,
-     GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
+     GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_CUTOUT=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
 Docs: https://github.com/cyvenus/grep-meme`;
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
@@ -54,7 +55,7 @@ async function main(): Promise<void> {
       kind: { type: 'string' }, lang: { type: 'string' }, region: { type: 'string' }, source: { type: 'string' },
       limit: { type: 'string' }, json: { type: 'boolean' }, unsafe: { type: 'boolean' }, mode: { type: 'string' },
       format: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, dest: { type: 'string' }, name: { type: 'string' },
-      key: { type: 'string' }, aspect: { type: 'string' }, fit: { type: 'string' }, crop: { type: 'boolean' }, loudnorm: { type: 'boolean' },
+      key: { type: 'string' }, aspect: { type: 'string' }, fit: { type: 'string' }, crop: { type: 'boolean' }, cutout: { type: 'boolean' }, label: { type: 'string' }, 'label-at': { type: 'string' }, loudnorm: { type: 'boolean' },
       volume: { type: 'string' }, mute: { type: 'boolean' }, speed: { type: 'string' }, 'fade-in': { type: 'string' }, 'fade-out': { type: 'string' },
       height: { type: 'string' }, width: { type: 'string' }, out: { type: 'string' },
       title: { type: 'string' }, description: { type: 'string' }, tags: { type: 'string' }, emotions: { type: 'string' }, quote: { type: 'string' },
@@ -180,6 +181,9 @@ async function main(): Promise<void> {
         end: numOpt(o.end),
         chromaKey: s('key'),
         autoCrop: !!o.crop,
+        cutout: !!o.cutout,
+        label: s('label'),
+        labelAt: s('label-at') as never,
         aspect: s('aspect'),
         fit: s('fit') as never,
         width: numOpt(o.width),

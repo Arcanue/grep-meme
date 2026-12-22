@@ -18,7 +18,7 @@ const { findFfmpeg, run, runBuffer } = await import('../src/media/bin.ts');
 const { probe } = await import('../src/media/probe.ts');
 const { prepareMeme } = await import('../src/media/prep.ts');
 const { readVideo, describeVideo } = await import('../src/edit/read.ts');
-const { castBeats } = await import('../src/edit/cast.ts');
+const { castBeats, describeCast } = await import('../src/edit/cast.ts');
 const { pickMemes } = await import('../src/edit/pick.ts');
 const { placeMemes, describePlacement } = await import('../src/edit/deliver.ts');
 const { loadPlan } = await import('../src/edit/plan.ts');
@@ -237,4 +237,36 @@ test('a silent film needs only its scenes, or its length', { skip, timeout: 60_0
   await readVideo({ dir: bare, canvas: { duration: 12 } });
   await castBeats({ dir: bare, beats: [{ role: 'zoom', at: 4, moment: 'the logo' }] });
   assert.equal((await placeMemes({ dir: bare, exports: ['remotion'] })).written.length, 2);
+});
+
+test('moving a beat keeps its clip, and your own file can be changed later', { skip, timeout: 60_000 }, async () => {
+  const own = join(root, 'move', 'memes');
+  const picture = join(root, 'my-face.png');
+  await ff('-f', 'lavfi', '-i', 'color=c=white:s=300x300', '-vf', 'drawbox=x=90:y=60:w=120:h=240:color=red:t=fill', '-frames:v', '1', picture);
+  await readVideo({ dir: own, video, transcript: srt });
+  const joke = { id: 'face', role: 'overlay' as const, moment: 'me, on Friday', queries: ['proud'] };
+  await castBeats({ dir: own, beats: [{ ...joke, after_line: 1 }] });
+  const first = await pickMemes({ dir: own, picks: [{ beat: 'face', file: picture, label: 'ME' }], confirm: [] });
+  assert.ok(first.outcomes.every((x) => x.ok), JSON.stringify(first.outcomes));
+  await pickMemes({ dir: own, confirm: ['face'] });
+
+  const moved = await castBeats({ dir: own, beats: [{ ...joke, after_line: 2 }] });
+  const [b] = moved.plan.beats;
+  assert.deepEqual([b!.afterLine, b!.label, b!.asset?.confirmed], [2, 'ME', true]);
+  assert.match(describeCast({ ...moved, hasImage: false }), /Moved\. Keeps "my-face", confirmed/);
+
+  const again = await pickMemes({ dir: own, picks: [{ beat: 'face', hold: 1, offset: 0.2 }] });
+  assert.ok(again.outcomes.every((x) => x.ok), JSON.stringify(again.outcomes));
+  assert.ok(Math.abs(again.plan.beats[0]!.asset!.duration - 1) < 0.1);
+  assert.equal(again.plan.beats[0]!.asset!.id, `file:${picture}`);
+  const other = await castBeats({ dir: own, beats: [{ ...joke, moment: 'another joke', after_line: 2 }] });
+  assert.equal(other.plan.beats[0]!.asset, undefined);
+});
+
+test('a small figure on a big green screen is cropped to the figure', { skip, timeout: 60_000 }, async () => {
+  const input = join(root, 'tiny.mp4');
+  await ff('-f', 'lavfi', '-i', 'color=c=0x00B140:s=640x360:r=25:d=1', '-vf', 'drawbox=x=300:y=200:w=60:h=100:color=red:t=fill', '-pix_fmt', 'yuv420p', input);
+  const r = await prepareMeme({ input, output: join(root, 'tiny.webm'), chromaKey: 'auto', tight: true });
+  assert.ok(Math.abs(r.info.width! - 60) <= 6 && Math.abs(r.info.height! - 100) <= 6, `${r.info.width}x${r.info.height}`);
+  assert.ok(r.info.hasAlpha && !r.cutOffBelow);
 });
