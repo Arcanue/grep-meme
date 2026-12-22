@@ -1,0 +1,157 @@
+import { DEFAULT_VOICE_LUFS, DUCK_DB, HOLD, LEVEL, PEAK_CEILING_DB, TIMING, ZOOM_SCALE, budget, isCleared, overlayBox } from './rules.ts';
+import { clock, r3, wordTime } from './transcript.ts';
+import type { Beat, Issue, Item, Line, MemePlan, Timeline, VideoMap } from './types.ts';
+
+/** Where a beat reacts, in the original video. `after` = it follows a line, so it needs a tiny delay. */
+export function anchorOf(beat: Beat, video: VideoMap): { t: number; after: boolean; line?: Line } | undefined {
+  const line = video.lines.find((l) => l.n === (beat.afterLine ?? beat.onLine));
+  if (beat.at !== undefined) return { t: beat.at + (beat.offset ?? 0), after: false };
+  if (!line) return undefined;
+  if (beat.afterLine !== undefined) return { t: line.end + (beat.offset ?? 0), after: true, line };
+  const word = beat.onWord ? wordTime(line, beat.onWord) : undefined;
+  return { t: (word ?? line.start) + (beat.offset ?? 0), after: false, line };
+}
+
+/** Beats close together are one moment: a punch-in and its boom are one joke, not two. */
+export function momentsOf(plan: MemePlan): number {
+  const times = plan.beats.map((b) => anchorOf(b, plan.video)?.t).filter((t): t is number => t !== undefined).sort((a, b) => a - b);
+  let count = 0;
+  let last = -Infinity;
+  for (const t of times) {
+    if (t - last > TIMING.sameMomentSeconds) count++;
+    last = t;
+  }
+  return count;
+}
+
+/** Quiet time available from t until someone speaks again. */
+function roomAt(t: number, video: VideoMap): number {
+  for (const l of video.lines) {
+    if (l.start <= t + 0.05 && l.end > t + 0.05) return 0;
+    if (l.start > t) return l.start - t;
+  }
+  return video.canvas.duration - t;
+}
+
+function gainFor(beat: Beat, voice: number): number {
+  const a = beat.asset!;
+  if (!a.hasAudio || beat.mute || a.lufs === undefined) return 0;
+  let gain = voice + LEVEL[beat.role] - a.lufs;
+  if (a.peakDb !== undefined) gain = Math.min(gain, PEAK_CEILING_DB - a.peakDb);
+  return Math.round(Math.max(-30, Math.min(12, gain)) * 10) / 10;
+}
+
+/**
+ * Turn the plan into exact placements and check them. Pure: no files, no network. Errors mean the result
+ * would be wrong; warnings are judgement calls to look at.
+ */
+export function compile(plan: MemePlan): Timeline {
+  const { video } = plan;
+  const { canvas } = video;
+  const frame = 1 / canvas.fps;
+  // Exact frame times, not rounded: a millisecond late is a frame late in some editors.
+  const snap = (t: number) => Math.max(0, Math.round(t * canvas.fps)) / canvas.fps;
+  const voice = video.lufs ?? DEFAULT_VOICE_LUFS;
+  const issues: Issue[] = [];
+  const err = (beat: string | undefined, message: string) => void issues.push({ level: 'error', ...(beat ? { beat } : {}), message });
+  const warn = (beat: string | undefined, message: string) => void issues.push({ level: 'warning', ...(beat ? { beat } : {}), message });
+
+  if (video.transcript === 'script') err(undefined, 'The timings are estimates from a script. Run read_video on the recorded video first.');
+
+  const items: Item[] = [];
+  for (const beat of plan.beats) {
+    const anchor = anchorOf(beat, video);
+    if (!anchor) {
+      err(beat.id, `Line ${beat.afterLine ?? beat.onLine} no longer exists. Cast this beat again with a new anchor.`);
+      continue;
+    }
+    if (anchor.line && beat.anchorText !== undefined && anchor.line.text !== beat.anchorText) {
+      warn(beat.id, `Line ${anchor.line.n} changed since this beat was written: it was "${beat.anchorText}", now "${anchor.line.text}".`);
+    }
+    const a = beat.asset;
+    if (beat.role !== 'zoom') {
+      if (!a) {
+        err(beat.id, 'No clip picked yet. Use pick_memes, or remove the beat.');
+        continue;
+      }
+      if (!a.confirmed) err(beat.id, `"${a.title}" has not been confirmed. Look at its frames, then pick_memes {confirm: ["${beat.id}"]} or {reject: [...]}.`);
+      if (plan.purpose === 'commercial' && !isCleared(a.rights)) err(beat.id, `"${a.title}" is ${a.rights}: not cleared for a commercial video.`);
+    }
+
+    const hit = anchor.t + (anchor.after ? TIMING.visualDelayFrames * frame : 0);
+    const hold = r3(beat.role === 'zoom' ? (beat.hold ?? HOLD.zoom.ideal) : Math.min(beat.hold ?? a!.duration, a!.duration));
+    const srcAt = snap(beat.role === 'sound' ? hit - TIMING.soundLeadFrames * frame - a!.onset : hit);
+    if (srcAt > canvas.duration + 0.05) {
+      err(beat.id, `Starts at ${clock(srcAt)}, after the video ends (${clock(canvas.duration)}).`);
+      continue;
+    }
+    const audible = !!a?.hasAudio && !beat.mute;
+
+    let mode: Item['mode'] = 'over';
+    if (beat.role === 'cutaway') {
+      const room = roomAt(srcAt, video);
+      const pastEnd = srcAt + hold > canvas.duration + frame;
+      mode = beat.mode ?? (pastEnd || (audible && hold > room + TIMING.spillSeconds) ? 'insert' : 'over');
+      if (mode === 'over' && audible && hold > room + TIMING.spillSeconds) warn(beat.id, 'Its sound plays over someone talking. Mute it, shorten it, or use mode "insert".');
+      if (mode === 'insert' && room === 0) warn(beat.id, 'Pauses the video in the middle of a line. Anchor it after a line instead.');
+    } else if (srcAt + hold > canvas.duration + 0.25) warn(beat.id, `Runs ${(srcAt + hold - canvas.duration).toFixed(1)}s past the end of the video and will be cut off.`);
+    if (hold > HOLD[beat.role].max) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.role}s stop being funny after about ${HOLD[beat.role].max}s.`);
+
+    items.push({
+      beat: beat.id,
+      role: beat.role,
+      title: a?.title ?? 'Punch-in',
+      ...(a ? { file: a.file } : {}),
+      srcAt,
+      at: srcAt,
+      hold,
+      mode,
+      gainDb: a ? gainFor(beat, voice) : 0,
+      duckDb: mode === 'over' && audible && video.hasAudio !== false ? (beat.role === 'cutaway' ? DUCK_DB : beat.role === 'overlay' ? DUCK_DB / 2 : 0) : 0,
+      hasAudio: audible,
+      hasAlpha: !!a?.hasAlpha,
+      ...(beat.role === 'overlay' ? { box: overlayBox(canvas, a!, beat.size, beat.position) } : {}),
+      ...(beat.role === 'zoom' ? { zoom: beat.size && beat.size > 1 ? beat.size : ZOOM_SCALE } : {}),
+    });
+  }
+
+  // An insert pauses the video, so everything after it moves later.
+  items.sort((x, y) => x.srcAt - y.srcAt || Number(y.mode === 'insert') - Number(x.mode === 'insert'));
+  let shift = 0;
+  for (const it of items) {
+    it.at = snap(it.srcAt + shift);
+    if (it.mode === 'insert') {
+      it.hold = snap(it.hold);
+      shift += it.hold;
+    }
+  }
+  const total = canvas.duration + shift;
+
+  const overlaps = (x: Item, y: Item, slack = 0) => x.at < y.at + y.hold + slack && y.at < x.at + x.hold + slack;
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const [x, y] = [items[i]!, items[j]!];
+      const pair = `${x.beat} and ${y.beat}`;
+      if (x.role === 'cutaway' && y.role === 'cutaway' && overlaps(x, y)) err(y.beat, `${pair} both fill the screen at ${clock(y.at)}. Move or drop one.`);
+      else if (x.role === 'overlay' && y.role === 'overlay' && overlaps(x, y) && x.box!.x === y.box!.x && x.box!.y === y.box!.y) warn(y.beat, `${pair} sit in the same corner at ${clock(y.at)}.`);
+      else if (x.role === 'sound' && y.role === 'sound' && overlaps(x, y, TIMING.soundAirSeconds)) warn(y.beat, `${pair} are two sounds on top of each other.`);
+      else if ([x, y].some((k) => k.role === 'sound') && [x, y].some((k) => k.role === 'cutaway' && k.hasAudio) && overlaps(x, y)) warn(y.beat, `${pair} play two meme sounds at once. Mute the clip or drop the sound.`);
+      else if ([x, y].some((k) => k.role === 'zoom') && [x, y].some((k) => k.role === 'cutaway') && overlaps(x, y)) warn(y.beat, `${pair}: the cutaway hides the zoom.`);
+    }
+  }
+
+  const moments = momentsOf(plan);
+  const limit = budget(canvas.duration, plan.style);
+  if (moments > limit.max) warn(undefined, `${moments} meme moments in ${clock(canvas.duration)}; ${plan.style} style suits up to ${limit.max}. Cut the weakest.`);
+  const seen = new Map<string, string>();
+  for (const b of plan.beats) {
+    if (!b.asset) continue;
+    const first = seen.get(b.asset.id);
+    if (first) warn(b.id, `Same meme as ${first}. Fine as a running gag, otherwise pick another.`);
+    else seen.set(b.asset.id, b.id);
+  }
+  if (moments >= 4 && new Set(plan.beats.map((b) => b.role)).size === 1) warn(undefined, `Every beat is a ${plan.beats[0]!.role}. Mix in another kind so it doesn't feel like a formula.`);
+
+  const credits = [...new Set(plan.beats.filter((b) => b.asset).map((b) => `${b.asset!.title}${b.asset!.attribution ? `: ${b.asset!.attribution}` : b.asset!.sourceUrl ? `: ${b.asset!.sourceUrl}` : ''}${b.asset!.license ? ` [${b.asset!.license}]` : ''}`))];
+  return { items, issues, canvas, total, credits };
+}

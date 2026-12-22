@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getMeme } from '../engine.ts';
 import type { MemeResult } from '../types.ts';
-import { http, overlap } from '../util.ts';
+import { http, localPath, overlap } from '../util.ts';
 import { findFfmpeg, runBuffer } from './bin.ts';
 import { inputArgs, probe } from './probe.ts';
 
@@ -45,7 +45,7 @@ async function remoteImage(url: string): Promise<{ buf: Buffer; mime: PreviewIma
 }
 
 export async function previewMeme(id: string): Promise<PreviewImage> {
-  const m: MemeResult | undefined = getMeme(id);
+  const m: MemeResult | undefined = await getMeme(id);
   if (!m) throw new Error(`Unknown meme id "${id}". Run search_memes first.`);
   if (m.kind === 'sfx') throw new Error('Sound effects have no visual preview — check title/duration instead.');
   const caption = `${m.title} [${m.kind}, ${m.source}]`;
@@ -54,7 +54,7 @@ export async function previewMeme(id: string): Promise<PreviewImage> {
   const mp4 = m.media.find((v) => v.format === 'mp4');
   if (mp4 && findFfmpeg().ffmpeg) {
     try {
-      const buf = await contactSheet(mp4.url, m.duration);
+      const buf = await contactSheet(localPath(mp4.url), m.duration);
       return { data: buf.toString('base64'), mimeType: 'image/jpeg', caption };
     } catch {}
   }
@@ -77,6 +77,7 @@ export async function previewMeme(id: string): Promise<PreviewImage> {
 
 async function toPreview(url: string | undefined, caption: string): Promise<PreviewImage> {
   if (!url) throw new Error('No preview available for this item.');
+  if (url.startsWith('file:')) return { ...(await previewLocal(localPath(url))), caption };
   const { buf, mime } = await remoteImage(url);
   // Big animated GIF/WebP → convert to a compact JPEG contact sheet.
   if ((mime === 'image/gif' || mime === 'image/webp') && buf.length > 700_000 && findFfmpeg().ffmpeg) {

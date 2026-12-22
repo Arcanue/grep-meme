@@ -27,8 +27,8 @@ test('MCP server: tools list + offline index search over stdio', { timeout: 60_0
   try {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['add_meme_to_index', 'fetch_meme', 'get_meme', 'list_sources', 'prepare_meme', 'preview_meme', 'search_memes', 'trending_memes']);
-    assert.ok(client.getInstructions()?.includes('search_memes'));
+    assert.deepEqual(names, ['add_meme_to_index', 'cast_memes', 'fetch_meme', 'get_meme', 'list_sources', 'pick_memes', 'place_memes', 'prepare_meme', 'preview_meme', 'read_video', 'search_memes', 'trending_memes']);
+    assert.ok(client.getInstructions()?.includes('read_video'));
 
     const res = await client.callTool({ name: 'search_memes', arguments: { query: 'utha le re baba', sources: ['index'], limit: 3 } });
     const body = JSON.parse((res.content as { text: string }[])[0]!.text);

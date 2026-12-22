@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml } from 'yaml';
@@ -9,13 +9,23 @@ const HELP = `grep-meme v${VERSION} — memes, reaction clips, GIFs, stickers & 
 
 Usage: grep-meme <command> [options]
 
+Add memes to a video (one folder holds the plan and the clips):
+  read <dir> <video>          Read a video            [--transcript f.srt] [--lang es] [--region BR]
+                                                      [--style dry|balanced|chaotic] [--commercial]
+  cast <dir> --from b.json    Find candidates for a list of beats (same fields as the cast_memes tool)
+  pick <dir> --from p.json    {"picks": [...], "confirm": [...], "reject": [...]}
+  place <dir>                 Check and place         [--export remotion,hyperframes] [--render draft|final] [--out f.mp4]
+  pins [--repo <clone>]       List confirmed videos, or pin them in a clone of the index for a pull request
+
+Find and prepare single memes:
+
   mcp                         Start the MCP server on stdio (default when run with no command)
   search <query>              Search all sources   [--kind clip,gif,sticker,sfx,image] [--lang hi] [--region IN]
                                                    [--source index,youtube,...] [--limit 12] [--json] [--unsafe]
   trending                    Trending memes        [--kind ..] [--region IN] [--limit 12] [--json]
   fetch <id|url>              Download a meme       [--format mp4|webm|mov|gif|mp3|wav|png|original]
                                                    [--start s] [--end s] [--dest dir] [--name file]
-  prep <file>                 Prepare for editing   [--key auto|green|blue|#hex] [--aspect 9:16] [--fit cover|contain]
+  prep <file>                 Prepare for editing   [--key auto|green|blue|#hex] [--aspect 9:16] [--fit cover|contain|blur]
                                                    [--format webm|mov|mp4|gif|mp3] [--start s] [--end s] [--crop]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
@@ -27,7 +37,7 @@ Usage: grep-meme <command> [options]
   check-links [dir]           Verify every entry's source still resolves (uses yt-dlp)  [--only id1,id2]
 
 Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_HOME, GREP_MEME_SOURCES,
-     GREP_MEME_SEMANTIC=0, GREP_MEME_REGION=in, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
+     GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
 Docs: https://github.com/cyvenus/grep-meme`;
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
@@ -50,7 +60,8 @@ async function main(): Promise<void> {
       search: { type: 'string' }, url: { type: 'string' }, 'green-screen': { type: 'boolean' }, 'origin-type': { type: 'string' },
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
-      overwrite: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      overwrite: { type: 'boolean' }, transcript: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
+      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
@@ -63,6 +74,50 @@ async function main(): Promise<void> {
     case 'serve': {
       const { startServer } = await import('./server.ts');
       return startServer();
+    }
+
+    case 'read':
+    case 'cast':
+    case 'pick':
+    case 'place': {
+      const dir = positionals[0];
+      if (!dir) throw new Error(`Usage: grep-meme ${cmd} <dir> …  See grep-meme help.`);
+      const from = () => {
+        if (!s('from')) throw new Error(`${cmd} needs --from <file.json>`);
+        return JSON.parse(readFileSync(resolve(s('from')!), 'utf8'));
+      };
+      let text: string;
+      let image: Buffer | undefined;
+      if (cmd === 'read') {
+        const { readVideo, describeVideo } = await import('./edit/read.ts');
+        const r = await readVideo({ dir, video: positionals[1], transcript: s('transcript'), language: s('lang'), region: s('region'), style: s('style') as never, purpose: o.commercial ? 'commercial' : undefined });
+        [text, image] = [describeVideo(r.plan, r), r.image];
+      } else if (cmd === 'cast') {
+        const { castBeats, describeCast } = await import('./edit/cast.ts');
+        const input = from();
+        const r = await castBeats({ dir, ...(Array.isArray(input) ? { beats: input } : input) });
+        [text, image] = [describeCast({ ...r, hasImage: !!r.image && !!s('image') }), r.image];
+      } else if (cmd === 'pick') {
+        const { pickMemes, describePicks } = await import('./edit/pick.ts');
+        const input = from();
+        const r = await pickMemes({ dir, ...(Array.isArray(input) ? { picks: input } : input) });
+        [text, image] = [describePicks({ ...r, hasImage: !!r.image && !!s('image') }), r.image];
+      } else {
+        const { placeMemes, describePlacement } = await import('./edit/deliver.ts');
+        const r = await placeMemes({ dir, exports: list(o.export) as never, render: s('render') as never, output: s('out') });
+        [text, image] = [describePlacement(r), r.image];
+        if (r.timeline.issues.some((i) => i.level === 'error')) process.exitCode = 1;
+      }
+      if (image && s('image')) writeFileSync(resolve(s('image')!), image);
+      return void console.log(text);
+    }
+
+    case 'pins': {
+      const { exportPins } = await import('./contrib/index.ts');
+      const r = exportPins(s('repo'));
+      for (const p of r) console.log(`${p.written ? '✔' : '·'} ${p.id}  ${p.url}${p.start !== undefined ? `  ${p.start}-${p.end}s` : ''}${p.note ? `  (${p.note})` : ''}`);
+      console.log(r.length ? (s('repo') ? 'Check the changes with git diff, then open a pull request.' : 'Add --repo <clone> to pin these in the shared index.') : 'Nothing confirmed yet. Videos you confirm with pick_memes show up here.');
+      return;
     }
 
     case 'search':

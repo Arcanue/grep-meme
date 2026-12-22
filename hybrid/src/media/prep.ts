@@ -36,7 +36,8 @@ export interface PrepOptions {
   /** Remove letterbox / black bars (cropdetect). */
   autoCrop?: boolean;
   aspect?: string;
-  fit?: 'cover' | 'contain';
+  /** cover = fill and crop, contain = pad, blur = whole frame over a blurred copy of itself. */
+  fit?: 'cover' | 'contain' | 'blur';
   width?: number;
   height?: number;
   fps?: number;
@@ -45,8 +46,12 @@ export interface PrepOptions {
   /** Gain in dB (e.g. -6). */
   volume?: number;
   mute?: boolean;
+  /** Always two channels. Mono plays at full level on both sides, as players do; ffmpeg alone would drop it by 3 dB. */
+  stereo?: boolean;
   fadeIn?: number;
   fadeOut?: number;
+  /** Turn a still image into a clip of this many seconds. */
+  stillSeconds?: number;
 }
 
 export interface PrepResult {
@@ -90,12 +95,28 @@ export async function detectKeyColor(input: string, at = 0.5): Promise<{ color: 
   return undefined;
 }
 
+/**
+ * True when cropping to w:h:x:y removes bars around a picture. A title card or a dark scene also has
+ * black edges, but there the detected box is small or off-centre, and cropping would zoom into the text.
+ */
+export function looksLikeBars(crop: string, width: number, height: number): boolean {
+  const [w, h, x, y] = crop.split(':').map(Number) as [number, number, number, number];
+  if (!(w > 0 && h > 0) || (w === width && h === height)) return false;
+  const centred = Math.abs(x + w / 2 - width / 2) <= width * 0.04 && Math.abs(y + h / 2 - height / 2) <= height * 0.04;
+  const area = (w * h) / (width * height);
+  const spansOneSide = w >= width * 0.96 || h >= height * 0.96;
+  return centred && area >= (spansOneSide ? 0.3 : 0.45);
+}
+
 async function detectCrop(input: string, start = 0): Promise<string | undefined> {
   const { ffmpeg } = requireFfmpeg();
   const r = await run(ffmpeg, ['-hide_banner', '-ss', String(start), ...inputArgs(input), '-t', '3', '-vf', 'cropdetect=limit=24:round=2:reset=0', '-f', 'null', '-'], { timeoutMs: 60_000 });
   const all = [...r.stderr.matchAll(/crop=(\d+:\d+:\d+:\d+)/g)];
   return all.at(-1)?.[1];
 }
+
+/** Filter that widens or folds any sound to stereo without changing how loud it is heard. */
+export const toStereo = (channels?: number): string => (channels === 1 ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo');
 
 function atempoChain(speed: number): string[] {
   const out: string[] = [];
@@ -197,7 +218,7 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
     if (speed !== 1) vf.push(`setpts=PTS/${speed}`);
     if (o.autoCrop) {
       const crop = await detectCrop(input, start);
-      if (crop && src.width && src.height && crop !== `${src.width}:${src.height}:0:0`) {
+      if (crop && src.width && src.height && looksLikeBars(crop, src.width, src.height)) {
         vf.push(`crop=${crop}`);
         notes.push(`auto-cropped black bars (crop=${crop})`);
       }
@@ -211,8 +232,8 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
     }
     let W = o.width;
     let H = o.height;
-    if (o.aspect) {
-      const a = ASPECTS[o.aspect] ?? (() => {
+    if (o.aspect || (W && H && o.fit)) {
+      const a = !o.aspect ? [W!, H!] : ASPECTS[o.aspect] ?? (() => {
         const m = /^(\d+):(\d+)$/.exec(o.aspect!);
         if (!m) throw new Error(`aspect must look like 9:16, got "${o.aspect}"`);
         const [w, h] = [Number(m[1]), Number(m[2])];
@@ -221,7 +242,11 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       if (W && !H) H = Math.round((W * a[1]) / a[0] / 2) * 2;
       else if (H && !W) W = Math.round((H * a[0]) / a[1] / 2) * 2;
       else if (!W && !H) [W, H] = a;
-      if ((o.fit ?? 'cover') === 'cover') {
+      if (o.fit === 'blur' && !alpha) {
+        vf.push(
+          `split[bgsrc][fgsrc];[bgsrc]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},boxblur=24:2,eq=brightness=-0.12[bg];[fgsrc]scale=${W}:${H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2`,
+        );
+      } else if ((o.fit ?? 'cover') === 'cover') {
         vf.push(`scale=${W}:${H}:force_original_aspect_ratio=increase`, `crop=${W}:${H}`);
       } else {
         if (alpha) vf.push('format=yuva420p');
@@ -243,6 +268,7 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
 
   const keepAudio = src.hasAudio && !o.mute && !isImageOut && fmt !== 'gif';
   if (keepAudio) {
+    if (o.stereo && src.channels !== 2) af.push(toStereo(src.channels));
     if (speed !== 1) af.push(...atempoChain(speed));
     if (o.volume) af.push(`volume=${o.volume}dB`);
     if (o.loudnorm) af.push('loudnorm=I=-16:TP=-1.5:LRA=11');
@@ -254,6 +280,7 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   const args = ['-hide_banner', '-v', 'error', '-y'];
   if (o.start !== undefined) args.push('-ss', String(o.start));
   if (o.end !== undefined) args.push('-to', String(o.end));
+  if (o.stillSeconds) args.push('-loop', '1', '-framerate', String(o.fps ?? 30), '-t', String(o.stillSeconds));
   args.push(...inputArgs(input));
   if (vf.length && !isAudioOut) args.push(fmt === 'gif' ? '-filter_complex' : '-vf', vf.join(','));
   if (af.length) args.push('-af', af.join(','));

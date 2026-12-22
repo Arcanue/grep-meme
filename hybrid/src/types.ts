@@ -1,7 +1,7 @@
 export const KINDS = ['clip', 'gif', 'sticker', 'sfx', 'image'] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const SOURCES = ['index', 'youtube', 'klipy', 'giphy', 'tenor', 'freesound', 'myinstants', 'imgflip'] as const;
+export const SOURCES = ['index', 'packs', 'youtube', 'klipy', 'giphy', 'tenor', 'freesound', 'myinstants', 'imgflip'] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 /** A directly downloadable rendition of a meme. */
@@ -32,6 +32,9 @@ export interface SourceRecipe {
   greenScreen?: boolean;
 }
 
+/** How cleared a pack item is, least to most. Same order as grep-meme-packs. */
+export const RIGHTS: readonly string[] = ['unverified', 'creator-contributed', 'open-license', 'original', 'public-domain'];
+
 export interface MemeResult {
   /** Globally unique id: `<source>:<...>` e.g. `index:cid-kuch-toh-gadbad-hai`, `klipy:gif:hello-hi-662`. */
   id: string;
@@ -56,6 +59,8 @@ export interface MemeResult {
   recipe?: SourceRecipe;
   attribution?: string;
   license?: string;
+  /** How cleared a pack item is: unverified, creator-contributed, open-license, original or public-domain. */
+  rights?: string;
   nsfw?: boolean;
   score?: number;
   /** Index hits only: 'high' = clearly matches the query; 'low' = best guess. */

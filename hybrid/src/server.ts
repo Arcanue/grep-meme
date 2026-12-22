@@ -9,12 +9,29 @@ import { fetchMeme } from './media/fetch.ts';
 import { ALL_FORMATS, prepareMeme } from './media/prep.ts';
 import { previewLocal, previewMeme } from './media/preview.ts';
 import { getLocalSearch } from './search/local.ts';
+import { castBeats, describeCast } from './edit/cast.ts';
+import { describePlacement, placeMemes } from './edit/deliver.ts';
+import { EXPORTS } from './edit/export.ts';
+import { describePicks, pickMemes } from './edit/pick.ts';
+import { withPlanLock } from './edit/plan.ts';
+import { describeVideo, readVideo } from './edit/read.ts';
+import { POSITIONS, ROLES, STYLES } from './edit/types.ts';
 import { KINDS, SOURCES, type MemeResult } from './types.ts';
 import { log } from './util.ts';
 
-const INSTRUCTIONS = `grep-meme finds memes for video edits: reaction clips with audio, GIFs, transparent stickers, meme sound effects and image templates — including a curated Indian meme index (Hindi films/TV, Hinglish), plus global and anime memes.
-Workflow: search_memes (short 2-6 word query: a quote, a moment or a vibe like "awkward silence", "kuch toh gadbad hai", "bruh") → fetch_meme with dest_dir set to the project's asset folder (e.g. Remotion "public/memes") → preview_meme {path} on the downloaded file to check it is the right clip → prepare_meme to key out green screens, crop to 9:16, normalise loudness, trim.
-Prefer index results (they include the quote, mood and usage notes). They describe the intended meme; unless the entry pins a URL, the video is picked by a YouTube search at fetch time and can be the wrong one. Respect attribution fields. Use memes sparingly — one well-timed meme beats five random ones.`;
+const INSTRUCTIONS = `grep-meme puts memes into videos: reaction clips with sound, stickers, GIFs, meme sounds and punch-ins, from any country or language.
+
+Adding memes to a video: work from the video, not from a search box. One folder (dir) holds the plan and the clips; every tool below reads and updates it.
+1. read_video {dir, video}: numbered lines with times, the quiet after each, and frames. For a video that isn't recorded yet, pass script.
+2. You write the jokes: choose the few lines that deserve a reaction, and why it's funny.
+3. cast_memes {dir, beats}: all beats in one call. Returns candidates for each, with a picture.
+4. pick_memes {dir, picks}: downloads, trims, sizes and level-matches them, and shows the real frames. Confirm the right ones and reject the wrong ones.
+5. place_memes {dir, export, render}: exact timing, volume and position, a check for mistakes, code for the editor in use, and before/during/after frames.
+Timing, loudness, spacing and safe areas are computed. Spend your effort on which moments are funny.
+
+Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming.
+
+Match memes to the audience of the video, not to a default culture. Index entries describe a meme, but unless a video is pinned or confirmed it comes from a YouTube search and can be the wrong one, so always look. Pass on the credits. Fewer, better-timed memes are funnier.`;
 
 function summarize(r: MemeResult, verbose = false) {
   const formats = [...new Set(r.media.map((m) => m.format))];
@@ -40,6 +57,7 @@ function summarize(r: MemeResult, verbose = false) {
     ...(r.pageUrl ? { page_url: r.pageUrl } : {}),
     ...(r.attribution ? { attribution: r.attribution } : {}),
     ...(r.license ? { license: r.license } : {}),
+    ...(r.rights ? { rights: r.rights } : {}),
     ...(verbose ? { media: r.media, recipe: r.recipe } : {}),
   };
 }
@@ -47,14 +65,20 @@ function summarize(r: MemeResult, verbose = false) {
 const json = (v: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(v, null, 2) }] });
 const fail = (e: unknown) => ({ isError: true, content: [{ type: 'text' as const, text: `Error: ${(e as Error)?.message ?? String(e)}` }] });
 
+/** Text plus an optional picture. */
+const show = (text: string, image?: Buffer) => ({
+  content: [...(image ? [{ type: 'image' as const, data: image.toString('base64'), mimeType: 'image/jpeg' }] : []), { type: 'text' as const, text }],
+});
+
 export function createServer(): McpServer {
   const server = new McpServer({ name: 'grep-meme', version: VERSION }, { instructions: INSTRUCTIONS });
+  registerEditTools(server);
 
   const kindsSchema = z.array(z.enum(KINDS)).optional().describe('Filter by kind: clip (video+audio), gif, sticker (transparent), sfx (sound), image (template).');
   const filters = {
     kinds: kindsSchema,
     language: z.string().optional().describe('ISO 639-1 language of the meme, e.g. "hi" for Hindi/Hinglish, "en", "ta", "te".'),
-    region: z.string().optional().describe('ISO country code, e.g. "IN", "US". Drops index entries tagged with another country (GLOBAL ones always match) and sets the locale for live sources. If omitted, KLIPY uses GREP_MEME_REGION (default India), so pass it for other audiences, or "GLOBAL" for no country.'),
+    region: z.string().optional().describe('ISO country code, e.g. "IN", "US". Drops index entries tagged with another country (GLOBAL ones always match) and sets the locale for live sources. Omit it unless the video targets one country.'),
     sources: z.array(z.enum(SOURCES)).optional().describe('Restrict to specific sources (see list_sources).'),
     limit: z.number().int().min(1).max(50).default(12),
     safe: z.boolean().optional().describe('Filter NSFW content (default true).'),
@@ -65,9 +89,9 @@ export function createServer(): McpServer {
     {
       title: 'Search memes',
       description:
-        'Search reaction clips, GIFs, stickers, meme sounds and meme templates across the curated community index (semantic + keyword) and live sources (KLIPY, YouTube, Myinstants, Freesound, Imgflip, GIPHY/Tenor if configured). Query with a quote, a moment or a vibe in 2-6 words ("shocked reaction", "ye kya ho raha hai", "sad violin", "suspicious detective"). Returns ids for fetch_meme / preview_meme. Index results marked match:"loose" are weak guesses.',
+        'Search reaction clips, GIFs, stickers, meme sounds and meme templates across the curated community index (semantic + keyword), installed media packs and live sources (KLIPY, YouTube, Myinstants, Freesound, Imgflip, GIPHY/Tenor if configured). Query with a quote, a moment or a vibe in 2-6 words ("shocked reaction", "sad violin", "here we go again", "kuch toh gadbad hai"). Returns ids for fetch_meme / preview_meme. To add memes to a video, start with read_video instead. Index results marked match:"loose" are weak guesses.',
       inputSchema: {
-        query: z.string().min(1).describe('A quote, moment, character or vibe. Hinglish is fine.'),
+        query: z.string().min(1).describe('A quote, moment, character or vibe, in any language.'),
         ...filters,
         mode: z.enum(['hybrid', 'keyword', 'semantic']).optional().describe('Index search mode (default hybrid).'),
       },
@@ -93,7 +117,7 @@ export function createServer(): McpServer {
     'trending_memes',
     {
       title: 'Trending memes',
-      description: 'Currently trending GIFs/stickers/clips/sounds/templates from live sources (region-aware: Myinstants India, KLIPY locale), plus a random sample from the curated index. Without region it uses GREP_MEME_REGION (default India).',
+      description: 'Currently trending GIFs/stickers/clips/sounds/templates from live sources (pass region for the list of one country), plus a random sample from the curated index.',
       inputSchema: filters,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -116,7 +140,7 @@ export function createServer(): McpServer {
       annotations: { readOnlyHint: true },
     },
     async ({ id }) => {
-      const m = getMeme(id);
+      const m = await getMeme(id);
       return m ? json(summarize(m, true)) : fail(new Error(`Unknown id "${id}". Ids are remembered after search_memes/trending_memes.`));
     },
   );
@@ -189,7 +213,7 @@ export function createServer(): McpServer {
         blend: z.number().min(0).max(1).optional().describe('Edge softness (default 0.06).'),
         auto_crop: z.boolean().optional().describe('Remove letterbox/black bars.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
-        fit: z.enum(['cover', 'contain']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed).'),
+        fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
         width: z.number().int().optional(),
         height: z.number().int().optional(),
         fps: z.number().optional(),
@@ -319,6 +343,159 @@ export function createServer(): McpServer {
   );
 
   return server;
+}
+
+const dirSchema = z.string().describe('Absolute path of the folder that holds this video\'s meme plan and clips. Remotion: "<project>/public/memes". HyperFrames: "<project>/assets/memes". Otherwise any folder next to the video.');
+
+/** The video-first workflow: read, cast, pick, place. All four share the plan file in `dir`. */
+function registerEditTools(server: McpServer): void {
+  server.registerTool(
+    'read_video',
+    {
+      title: 'Read a video',
+      description:
+        'Step 1 of adding memes to a video. Returns the video as numbered lines (time, words, quiet after each line), plus cuts, loud moments, loudness, a filmstrip and how many memes it can carry. Starts the plan in dir. Uses your transcript if given; otherwise transcribes on this machine in any language (the first run downloads a model of about 80 MB). For a video that does not exist yet, pass script to plan with estimated timings, then run again on the recording. Running it again keeps the beats already written.',
+      inputSchema: {
+        dir: dirSchema,
+        video: z.string().optional().describe('Path of the video. For a Remotion or HyperFrames project, a draft render.'),
+        transcript: z.string().optional().describe('Path of an SRT, VTT, timed JSON (Whisper, ElevenLabs, Remotion captions) or plain text file. More reliable than transcribing, above all for names and mixed languages.'),
+        script: z.string().optional().describe('The script itself, when nothing is recorded yet.'),
+        transcribe: z.boolean().optional().describe('false skips speech recognition. true also transcribes videos over 20 minutes.'),
+        language: z.string().optional().describe('ISO 639-1 language of the video, e.g. "en", "es", "hi". Detected if omitted.'),
+        region: z.string().optional().describe('ISO country of the audience, e.g. "BR", only if the video targets one. Hides memes tagged with other countries.'),
+        style: z.enum(STYLES).optional().describe('How often memes appear. dry: rare. balanced (default): one or two in a short, one every 30-90 s in a long video. chaotic: every few seconds.'),
+        purpose: z.enum(['personal', 'commercial']).optional().describe('commercial (ads, sponsored or brand videos) offers only memes that are cleared for it. Default personal.'),
+        canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().positive(), duration: z.number().positive() }).partial().optional().describe('Size, fps and length of the final video, when there is no video file to read them from.'),
+      },
+      annotations: { openWorldHint: false },
+    },
+    (a) =>
+      withPlanLock(a.dir, async () => {
+        try {
+          const r = await readVideo(a);
+          return show(describeVideo(r.plan, r), r.image);
+        } catch (e) {
+          return fail(e);
+        }
+      }),
+  );
+
+  server.registerTool(
+    'cast_memes',
+    {
+      title: 'Cast memes for beats',
+      description:
+        'Step 3 of adding memes to a video, after you have chosen the moments. Pass every beat in one call. Searches all sources for each, ranks everything together (fit to the moment, language, length, transparency, what worked or was rejected before, what you used recently) and returns lettered candidates with reasons and one picture. Send a beat id again to replace it.',
+      inputSchema: {
+        dir: dirSchema,
+        beats: z
+          .array(
+            z.object({
+              id: z.string().optional().describe('Short name such as "friday-boom". Reuse it to replace that beat.'),
+              role: z.enum(ROLES).describe('cutaway: a clip fills the screen. overlay: a sticker or GIF on top. sound: a sound effect only. zoom: punch in on the video itself; needs no clip and no rights.'),
+              after_line: z.number().int().positive().optional().describe('React after this line. The usual choice for cutaways and overlays.'),
+              on_line: z.number().int().positive().optional().describe('Land on the start of this line.'),
+              on_word: z.string().optional().describe('With on_line: land on this word. Best for zooms and hits.'),
+              at: z.number().min(0).optional().describe('Exact second in the original video, when no line fits. Give exactly one of after_line, on_line or at.'),
+              offset: z.number().min(-10).max(10).optional().describe('Seconds to add to the anchor.'),
+              moment: z.string().min(3).describe('What happens here and what the reaction should say, e.g. "she insists it is a feature; nobody believes her". Used to judge how well a meme fits.'),
+              queries: z.array(z.string()).max(4).optional().describe('1-3 searches of 2-6 words from different angles: a quote, a named meme, a feeling. Default: the moment itself.'),
+              kinds: z.array(z.enum(KINDS)).optional().describe('Only to override what the role implies.'),
+              hold: z.number().min(0.1).max(30).optional().describe('Seconds on screen. Default by role: cutaway 2.5, overlay 1.8, sound 1.5, zoom 0.5.'),
+              position: z.enum(POSITIONS).optional().describe('Overlays only. Default top-right. Pick a corner away from faces and captions.'),
+              size: z.number().min(0.05).max(3).optional().describe('Overlay width as a fraction of the frame (default 0.35), or zoom scale (default 1.2).'),
+              mode: z.enum(['over', 'insert']).optional().describe('Cutaways only. over: covers the picture while the video runs on. insert: the video pauses for the clip. Chosen automatically so two voices never overlap.'),
+              mute: z.boolean().optional().describe('Drop the sound of the clip.'),
+            }),
+          )
+          .default([]),
+        remove: z.array(z.string()).optional().describe('Ids of beats to delete from the plan.'),
+        per_beat: z.number().int().min(1).max(5).default(3),
+        sources: z.array(z.enum(SOURCES)).optional().describe('Restrict to specific sources.'),
+      },
+      annotations: { openWorldHint: true },
+    },
+    (a) =>
+      withPlanLock(a.dir, async () => {
+        try {
+          const r = await castBeats({ dir: a.dir, beats: a.beats, remove: a.remove, perBeat: a.per_beat, sources: a.sources });
+          return show(describeCast({ ...r, hasImage: !!r.image }), r.image);
+        } catch (e) {
+          return fail(e);
+        }
+      }),
+  );
+
+  server.registerTool(
+    'pick_memes',
+    {
+      title: 'Pick, confirm or reject memes',
+      description:
+        'Step 4 of adding memes to a video. picks: downloads each choice, finds the strongest moment, trims it, fits it to the video, keys green screens, measures loudness, and returns frames of the finished file, plus what is said in it. Look at the frames, then call again with confirm for the right ones and reject for the wrong ones. Rejecting fetches another and that video is never used for that meme again; confirming an index meme keeps its exact video and trim for future projects. A pick with only hold, position, size, mode or mute adjusts a clip you already have.',
+      inputSchema: {
+        dir: dirSchema,
+        picks: z
+          .array(
+            z.object({
+              beat: z.string(),
+              choice: z.string().optional().describe('Candidate letter (A, B, C) or any meme id from search_memes.'),
+              url: z.string().optional().describe('Instead of choice: a media file or any page yt-dlp supports.'),
+              file: z.string().optional().describe('Instead of choice: a file on this machine.'),
+              start: z.number().min(0).optional().describe('Seconds in the source. Default: found automatically.'),
+              end: z.number().positive().optional(),
+              hold: z.number().min(0.1).max(30).optional(),
+              position: z.enum(POSITIONS).optional(),
+              size: z.number().min(0.05).max(3).optional(),
+              mode: z.enum(['over', 'insert']).optional(),
+              mute: z.boolean().optional(),
+              fit: z.enum(['cover', 'contain', 'blur']).optional().describe('Cutaways. Default: crop to fill if little is lost, else the whole frame over a blurred copy.'),
+              crop: z.boolean().optional().describe('Remove black bars (default true for cutaways).'),
+            }),
+          )
+          .optional(),
+        confirm: z.array(z.string()).optional().describe('Beats whose frames you have looked at and that are right.'),
+        reject: z.array(z.object({ beat: z.string(), reason: z.string().optional() })).optional(),
+      },
+      annotations: { openWorldHint: true },
+    },
+    (a) =>
+      withPlanLock(a.dir, async () => {
+        try {
+          if (!a.picks?.length && !a.confirm?.length && !a.reject?.length) throw new Error('Pass picks, confirm or reject.');
+          const r = await pickMemes(a);
+          return show(describePicks({ ...r, hasImage: !!r.image }), r.image);
+        } catch (e) {
+          return fail(e);
+        }
+      }),
+  );
+
+  server.registerTool(
+    'place_memes',
+    {
+      title: 'Place memes in the video',
+      description:
+        'Step 5 of adding memes to a video. Turns confirmed beats into exact frames, volumes and positions, and checks for clips that overlap, talk over the speaker, repeat, or are too many. Mistakes stop it; judgement calls come back as warnings. Always writes cues.md with credits. export writes code for the editor in use; render produces an mp4 next to the original (never over it) and shows each beat just before, during and just after.',
+      inputSchema: {
+        dir: dirSchema,
+        export: z.array(z.enum(EXPORTS)).optional().describe('remotion: MemeTrack.tsx, a component to wrap the finished composition in. hyperframes: memes.html, clips to paste into the root composition. cues.md is always written, for editing by hand.'),
+        render: z.enum(['draft', 'final']).optional().describe('Render the plan onto the video itself. draft: small and fast, for checking. final: full quality.'),
+        output: z.string().optional().describe('Path of the rendered mp4. Default: <video>.memes.mp4 next to the original.'),
+        code_dir: z.string().optional().describe('Folder for MemeTrack.tsx. Default: the src folder of the project.'),
+        review_file: z.string().optional().describe('A video already rendered by Remotion, HyperFrames or an editor from this plan. Shows its frames at every beat instead of rendering here.'),
+      },
+      annotations: { openWorldHint: false },
+    },
+    (a) =>
+      withPlanLock(a.dir, async () => {
+        try {
+          const r = await placeMemes({ dir: a.dir, exports: a.export, render: a.render, output: a.output, codeDir: a.code_dir, reviewFile: a.review_file });
+          return show(describePlacement(r), r.image);
+        } catch (e) {
+          return fail(e);
+        }
+      }),
+  );
 }
 
 export async function startServer(): Promise<void> {

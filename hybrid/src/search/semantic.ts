@@ -26,7 +26,7 @@ export function loadEmbedder(): Promise<Extractor | null> {
   return extractorPromise;
 }
 
-async function embed(texts: string[]): Promise<Float32Array[] | null> {
+export async function embed(texts: string[]): Promise<Float32Array[] | null> {
   const ex = await loadEmbedder();
   if (!ex || !texts.length) return ex ? [] : null;
   const out: Float32Array[] = [];
@@ -39,7 +39,7 @@ async function embed(texts: string[]): Promise<Float32Array[] | null> {
   return out;
 }
 
-function cosine(a: Float32Array, b: Float32Array): number {
+export function cosine(a: Float32Array, b: Float32Array): number {
   let s = 0;
   for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!;
   return s; // vectors are normalized

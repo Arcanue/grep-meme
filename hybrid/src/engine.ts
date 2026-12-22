@@ -5,6 +5,7 @@ import { giphy } from './providers/giphy.ts';
 import { imgflip } from './providers/imgflip.ts';
 import { klipy } from './providers/klipy.ts';
 import { myinstants } from './providers/myinstants.ts';
+import { getPackItem, packs } from './providers/packs.ts';
 import { tenor } from './providers/tenor.ts';
 import { youtube } from './providers/youtube.ts';
 import { getLocalSearch } from './search/local.ts';
@@ -12,7 +13,7 @@ import { recall, remember } from './store.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceName } from './types.ts';
 import { log, withTimeout } from './util.ts';
 
-export const PROVIDERS: Provider[] = [klipy, youtube, myinstants, freesound, imgflip, giphy, tenor];
+export const PROVIDERS: Provider[] = [packs, klipy, youtube, myinstants, freesound, imgflip, giphy, tenor];
 
 export interface SourceStatus {
   name: SourceName;
@@ -29,7 +30,7 @@ export function sourceStatus(): SourceStatus[] {
       name: 'index',
       kinds: ['clip', 'sfx', 'gif', 'sticker', 'image'],
       enabled: !settings.sources || settings.sources.has('index'),
-      about: `Community meme index (${local.size} curated entries incl. Indian, global & anime memes; recipes fetched locally with yt-dlp).`,
+      about: `Community meme index (${local.size} curated entries from many countries and languages; recipes fetched locally with yt-dlp).`,
     },
   ];
   for (const p of PROVIDERS) {
@@ -133,8 +134,9 @@ export async function trendingMemes(o: Omit<SearchOptions, 'query'>): Promise<Se
   return { results: out, errors, searched: [...(useIndex ? (['index'] as SourceName[]) : []), ...providers.map((p) => p.name)] };
 }
 
-/** Look up a meme by id: index entries, previously-seen results, or a bare YouTube id/url. */
-export function getMeme(id: string): MemeResult | undefined {
+/** Look up a meme by id: index entries, installed pack items, previously-seen results, or a bare YouTube id/url. */
+export async function getMeme(id: string): Promise<MemeResult | undefined> {
+  if (id.startsWith('pack:')) return getPackItem(id);
   if (id.startsWith('index:')) {
     const e = getLocalSearch().get(id.slice(6));
     return e ? entryToResult(e) : undefined;

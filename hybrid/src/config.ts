@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { SOURCES, type SourceName } from './types.ts';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
 
 /**
@@ -47,6 +47,9 @@ export const paths = {
   resultStore: join(HOME, 'cache', 'results.json'),
   resolved: join(HOME, 'cache', 'resolved.json'),
   state: join(HOME, 'state.json'),
+  memory: join(HOME, 'memory.json'),
+  /** Media packs installed by the grep-meme-packs plugin; searched here too. */
+  packs: resolve(env('GREP_MEME_PACKS_DIR') ?? join(HOME, 'packs')),
 };
 
 export function ensureDir(p: string): string {
@@ -83,8 +86,11 @@ export const settings = {
   extraIndexDirs: (env('GREP_MEME_INDEX_DIRS') ?? '').split(/[,:;]/).map((s) => s.trim()).filter(Boolean),
   ytdlp: env('GREP_MEME_YTDLP'),
   ffmpeg: env('GREP_MEME_FFMPEG'),
-  /** Default region used for trending lists (ISO 3166 alpha-2, lower-case). */
-  region: (env('GREP_MEME_REGION') ?? 'in').toLowerCase(),
+  /** Region for live sources when a search doesn't name one (ISO 3166 alpha-2). Unset = no particular country. */
+  region: env('GREP_MEME_REGION')?.toLowerCase(),
+  /** Offline speech recognition, used to read a video that comes without a transcript. */
+  asr: flag('GREP_MEME_ASR', true),
+  asrModel: env('GREP_MEME_ASR_MODEL') ?? 'onnx-community/whisper-base_timestamped',
   timeoutMs: Number(env('GREP_MEME_TIMEOUT_MS') ?? 8000),
 };
 

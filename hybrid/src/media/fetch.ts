@@ -2,9 +2,10 @@ import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:
 import { basename, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { getMeme } from '../engine.ts';
-import { forgetResolved, resolveRecipe } from '../providers/youtube.ts';
+import { forgetResolved, knownResolution, resolveRecipe } from '../providers/youtube.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
-import { download, extOf, hash, log, slugify } from '../util.ts';
+import { rejectionCount } from '../memory.ts';
+import { download, extOf, hash, localPath, log, slugify } from '../util.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from './bin.ts';
 import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
 import { probe, type ProbeInfo } from './probe.ts';
@@ -41,6 +42,8 @@ export interface FetchedMeme {
   hasAlpha: boolean;
   sizeBytes: number;
   sourceUrl?: string;
+  /** Title of the video a recipe resolved to. */
+  resolvedTitle?: string;
   attribution?: string;
   license?: string;
   cached: boolean;
@@ -134,7 +137,7 @@ function findCached(base: string): string | undefined {
  */
 export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   if (!o.id && !o.url) throw new Error('Pass an id (from search_memes) or a url.');
-  const meme = o.id ? getMeme(o.id) : fromUrl(o.url!);
+  const meme = o.id ? await getMeme(o.id) : fromUrl(o.url!);
   if (!meme) throw new Error(`Unknown meme id "${o.id}". Run search_memes first (ids are remembered after a search).`);
 
   const target = o.format ?? defaultFormat(meme.kind);
@@ -144,11 +147,14 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   const notes: string[] = [];
   ensureDir(paths.media);
 
-  const key = `${meme.id}|${target}|${start ?? ''}|${end ?? ''}|${o.maxHeight ?? ''}`;
+  // A meme whose video was rejected gets a new cache slot, or the wrong download would come straight back.
+  const rejected = meme.recipe ? rejectionCount(meme.id) : 0;
+  const key = `${meme.id}|${target}|${start ?? ''}|${end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}`;
   const base = join(paths.media, `${slugify(meme.title, 40)}-${hash(key, 8)}`);
   let finalPath = findCached(base);
   const cached = !!finalPath;
   let sourceUrl = meme.pageUrl;
+  let resolvedTitle: string | undefined;
 
   if (!finalPath) {
     const audioTarget = target !== 'original' && (AUDIO_FORMATS as readonly string[]).includes(target);
@@ -165,18 +171,21 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
         if (!meme.recipe.search) throw e;
         log(`download failed (${(e as Error).message}); re-searching`);
         forgetResolved(meme.id);
-        resolved = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent);
+        resolved = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent, { fresh: true });
         raw = await ytdlpDownload(resolved.url, `${base}.raw`, audioTarget || meme.kind === 'sfx', start, end, o.maxHeight);
-        notes.push('pinned source was unavailable; used a search fallback');
+        notes.push('the known source was unavailable; used a fresh search');
       }
       sourceUrl = resolved.url;
+      resolvedTitle = resolved.title;
       if (resolved.via === 'search') notes.push(`resolved via YouTube search → "${resolved.title}"`);
       trimmedAlready = start !== undefined || end !== undefined;
     } else {
       const v = pickVariant(meme.media, target, meme.kind);
       if (!v) throw new Error(`No downloadable media for ${meme.id}`);
       const ext = v.format === 'jpeg' ? 'jpg' : v.format || extOf(v.url) || 'bin';
-      raw = await download(v.url, `${base}.raw.${ext}`);
+      raw = `${base}.raw.${ext}`;
+      if (v.url.startsWith('file:')) copyFileSync(localPath(v.url), raw);
+      else await download(v.url, raw);
       sourceUrl = meme.pageUrl ?? v.url;
     }
 
@@ -208,6 +217,12 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     await prepareMeme({ input: finalPath, output: tmp, format: 'mp4' });
     renameSync(tmp, finalPath);
     notes.push('cached copy was not universally playable — re-encoded to H.264/AAC mp4');
+  }
+
+  if (cached && meme.recipe) {
+    const known = knownResolution(meme.id, meme.recipe);
+    sourceUrl = known?.url ?? sourceUrl;
+    resolvedTitle = known?.title;
   }
 
   const info: ProbeInfo = await probe(finalPath);
@@ -261,6 +276,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     hasAlpha: info.hasAlpha,
     sizeBytes: info.sizeBytes,
     sourceUrl,
+    resolvedTitle,
     attribution: meme.attribution,
     license: meme.license,
     cached,

@@ -1,7 +1,7 @@
 {
   "name": "grep-meme",
-  "version": "0.1.1",
-  "description": "Local MCP server + Claude Code plugin that finds memes, reaction clips, GIFs, stickers and meme sounds (incl. Indian memes) and drops them into your video edits.",
+  "version": "0.2.0",
+  "description": "Local MCP server + Claude Code plugin that reads your video, casts memes for the moments that deserve one, and places them to the frame. Any language.",
   "type": "module",
   "bin": {
     "grep-meme": "dist/cli.js"
@@ -32,9 +32,10 @@
     "sound-effects",
     "video-editing",
     "remotion",
+    "hyperframes",
     "claude-code",
     "codex",
-    "indian-memes"
+    "reaction-clips"
   ],
   "license": "MIT",
   "repository": {

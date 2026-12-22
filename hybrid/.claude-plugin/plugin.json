@@ -1,12 +1,12 @@
 {
   "name": "grep-meme",
-  "version": "0.1.1",
-  "description": "Find and drop memes into video edits: reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, including a curated Indian meme index. Local MCP server with semantic search, yt-dlp fetching and ffmpeg prep (green-screen keying, 9:16 crops, loudness).",
+  "version": "0.2.0",
+  "description": "Reads your video, finds memes for the moments that deserve one, and places them to the frame: reaction clips with audio, GIFs, transparent stickers, meme sounds and punch-ins, in any language. Exports to Remotion, HyperFrames, mp4 or a cue sheet. Runs locally.",
   "author": { "name": "grep-meme contributors", "url": "https://github.com/cyvenus/grep-meme" },
   "homepage": "https://github.com/cyvenus/grep-meme",
   "repository": "https://github.com/cyvenus/grep-meme",
   "license": "MIT",
-  "keywords": ["memes", "gif", "stickers", "sound-effects", "video-editing", "remotion", "indian-memes", "mcp"],
+  "keywords": ["memes", "gif", "stickers", "sound-effects", "video-editing", "remotion", "hyperframes", "reaction-clips", "mcp"],
   "userConfig": {
     "klipy_api_key": {
       "type": "string",

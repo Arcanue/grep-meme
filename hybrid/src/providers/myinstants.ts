@@ -47,7 +47,7 @@ export function parseMyinstants(html: string): MemeResult[] {
 export const myinstants: Provider = {
   name: 'myinstants',
   kinds: ['sfx'],
-  about: 'Myinstants — the biggest meme soundboard (huge Indian section). No key; reads public pages.',
+  about: 'Myinstants — the biggest meme soundboard, with sections per country. No key; reads public pages.',
   available: () => ({ ok: true }),
   async search(q) {
     if (q.kinds?.length && !q.kinds.includes('sfx')) return [];
@@ -56,7 +56,7 @@ export const myinstants: Provider = {
   },
   async trending(q) {
     if (q.kinds?.length && !q.kinds.includes('sfx')) return [];
-    const region = (q.region ?? settings.region).toLowerCase();
+    const region = (q.region ?? settings.region)?.toLowerCase();
     const path = region && region !== 'global' ? `/en/index/${region}/` : '/en/index/us/';
     const res = await http(`${BASE}${path}`, { headers: { accept: 'text/html' } });
     return parseMyinstants(await res.text()).slice(0, q.limit);

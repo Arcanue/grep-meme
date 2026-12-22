@@ -1,12 +1,13 @@
 import { existsSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { stringify } from 'yaml';
 import { ensureDir, paths } from '../config.ts';
 import { loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
 import { IndexEntrySchema, KIND_DIRS, type IndexEntry, type IndexEntryInput } from '../index/schema.ts';
-import { scoreCandidate, ytSearchDeep } from '../providers/youtube.ts';
+import { scoreCandidate, weakTitle, ytSearchDeep } from '../providers/youtube.ts';
 import { mapLimit, overlap, slugify } from '../util.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
+import { allConfirmed, type ConfirmedPick } from '../memory.ts';
 
 export interface AddResult {
   file: string;
@@ -68,10 +69,9 @@ export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; de
     // Same picker fetch_meme uses; "weak" = the chosen title shares little with the meme's title, quote or aliases.
     const intent = { title: entry.title, quote: entry.quote, tags: entry.tags, kind: entry.kind, greenScreen: entry.source.green_screen };
     const best = c.map((x, i) => ({ x, s: scoreCandidate(x, intent) - i * 0.05 })).sort((a, b) => b.s - a.s)[0]!.x;
-    const match = Math.max(...[entry.title, entry.quote, ...entry.aliases, entry.tags.slice(0, 2).join(' ')].filter((t): t is string => !!t).map((t) => overlap(t, best.title)));
     return {
       ok: true,
-      detail: `${c.length} candidates ≤${max}s; picks: "${best.title}" (${best.duration ?? '?'}s)${match < 0.34 ? ' — WEAK MATCH, refine the search query' : ''}`,
+      detail: `${c.length} candidates ≤${max}s; picks: "${best.title}" (${best.duration ?? '?'}s)${weakTitle(entry, best.title) ? ' — WEAK MATCH, refine the search query' : ''}`,
     };
   } catch (e) {
     return { ok: false, detail: (e as Error).message };
@@ -127,6 +127,33 @@ export function toYaml(e: IndexEntry): string {
   };
   for (const k of Object.keys(ordered)) if (ordered[k] === undefined) delete ordered[k];
   return stringify(ordered, { lineWidth: 0 });
+}
+
+export interface Pin extends Omit<ConfirmedPick, 'at'> {
+  id: string;
+  written: boolean;
+  note?: string;
+}
+
+/**
+ * Videos confirmed while editing, ready to share: with repoDir, pin each one in its index entry. The
+ * search query stays as the fallback for when the video disappears.
+ */
+export function exportPins(repoDir?: string): Pin[] {
+  const root = repoDir ? resolve(repoDir, existsSync(resolve(repoDir, 'hybrid/index')) ? 'hybrid/index' : 'index') : undefined;
+  if (root && !existsSync(root)) throw new Error(`No index folder in ${resolve(repoDir!)}. Point --repo at a clone of grep-meme.`);
+  const files = root ? walkYaml(root) : [];
+  return Object.entries(allConfirmed()).map(([key, { at: _at, ...pick }]) => {
+    const id = key.replace(/^index:/, '');
+    const pin: Pin = { id, ...pick, written: false };
+    if (!root) return pin;
+    const file = files.find((f) => basename(f) === `${id}.yaml`);
+    const entry = file ? parseEntryFile(file).entry : undefined;
+    if (!file || !entry) return { ...pin, note: 'not in this index' };
+    if (entry.source.url === pick.url && entry.source.start === pick.start && entry.source.end === pick.end) return { ...pin, note: 'already pinned' };
+    writeFileSync(file, toYaml({ ...entry, source: { ...entry.source, url: pick.url, start: pick.start, end: pick.end } }));
+    return { ...pin, written: true };
+  });
 }
 
 export interface ValidateReport {

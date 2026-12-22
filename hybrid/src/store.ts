@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { ensureDir, paths } from './config.ts';
+import { writeJsonAtomic } from './memory.ts';
 import type { MemeResult } from './types.ts';
 
 /**
@@ -35,14 +36,14 @@ export function flush(): void {
   dirty = false;
   try {
     ensureDir(paths.cache);
-    writeFileSync(paths.resultStore, JSON.stringify([...mem.values()]));
+    writeJsonAtomic(paths.resultStore, [...mem.values()]);
   } catch {}
 }
 
 export function remember(results: MemeResult[]): void {
   const m = load();
   for (const r of results) {
-    if (r.source === 'index') continue; // index entries are always resolvable from the index itself
+    if (r.source === 'index' || r.source === 'packs') continue; // always resolvable from their own library
     const { score: _score, ...rest } = r;
     m.delete(r.id);
     m.set(r.id, rest);

@@ -3,6 +3,7 @@ import { createWriteStream } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
 import { USER_AGENT, settings } from './config.ts';
 
 export class HttpError extends Error {
@@ -45,6 +46,11 @@ export async function download(url: string, dest: string, timeoutMs = 120_000): 
     throw e;
   }
   return dest;
+}
+
+/** Path of a file:// URL; anything else is returned unchanged. */
+export function localPath(url: string): string {
+  return url.startsWith('file:') ? fileURLToPath(url) : url;
 }
 
 /** Strip API keys from URLs before they appear in errors/logs. */

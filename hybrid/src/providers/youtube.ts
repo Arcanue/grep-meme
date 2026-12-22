@@ -1,8 +1,9 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { ensureDir, paths } from '../config.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceRecipe } from '../types.ts';
 import { log, overlap } from '../util.ts';
+import { confirmedPick, isRejected, writeJsonAtomic } from '../memory.ts';
 
 export interface YtCandidate {
   id: string;
@@ -66,36 +67,60 @@ function readResolved(): ResolvedCache {
   }
 }
 
-export function forgetResolved(key: string): void {
+/** Re-read right before writing, in one synchronous step, so parallel lookups keep each other's results. */
+function updateResolved(fn: (all: ResolvedCache) => void): void {
   const all = readResolved();
-  delete all[key];
+  fn(all);
   ensureDir(paths.cache);
-  writeFileSync(paths.resolved, JSON.stringify(all, null, 2));
+  writeJsonAtomic(paths.resolved, all, 2);
+}
+
+export function forgetResolved(key: string): void {
+  updateResolved((all) => delete all[key]);
+}
+
+/** True when the chosen video's title shares little with the meme's title, quote, aliases or main tags. */
+export function weakTitle(intent: { title: string; quote?: string; tags?: string[]; aliases?: string[] }, found: string): boolean {
+  const names = [intent.title, intent.quote, ...(intent.aliases ?? []), (intent.tags ?? []).slice(0, 2).join(' ')].filter((t): t is string => !!t);
+  return Math.max(0, ...names.map((t) => overlap(t, found))) < 0.34;
+}
+
+type Resolution = { url: string; title?: string; duration?: number; via: 'pinned' | 'confirmed' | 'cached' | 'search' };
+
+/** The video a recipe points at, if that is already known without searching. */
+export function knownResolution(key: string, recipe: SourceRecipe): Resolution | undefined {
+  if (recipe.url && !(recipe.search && isRejected(key, recipe.url))) return { url: recipe.url, via: 'pinned' };
+  const known = confirmedPick(key);
+  if (known) return { url: known.url, title: known.title, via: 'confirmed' };
+  const hit = readResolved()[key];
+  return hit && !isRejected(key, hit.url) ? { ...hit, via: 'cached' } : undefined;
 }
 
 /**
- * Turn a recipe into a concrete video URL. Pinned URL wins; otherwise search YouTube, pick the best
- * candidate and remember the choice (so repeat fetches are stable and fast).
+ * Turn a recipe into a concrete video URL. A pinned URL wins, then a video confirmed in an earlier edit,
+ * then the last search result; otherwise search YouTube, pick the best candidate and remember it. Videos
+ * that were rejected for this meme are never picked again.
  */
 export async function resolveRecipe(
   key: string,
   recipe: SourceRecipe,
   intent: { title: string; quote?: string; tags?: string[]; kind?: Kind },
-): Promise<{ url: string; title?: string; duration?: number; via: 'pinned' | 'cached' | 'search' }> {
-  if (recipe.url) return { url: recipe.url, via: 'pinned' };
-  const cache = readResolved();
-  const hit = cache[key];
-  if (hit) return { ...hit, via: 'cached' };
+  opts: { fresh?: boolean } = {},
+): Promise<Resolution> {
+  const known = opts.fresh ? undefined : knownResolution(key, recipe);
+  if (known) return known;
   if (!recipe.search) throw new Error('recipe has neither url nor search');
   const maxDuration = recipe.maxDuration ?? (intent.kind === 'sfx' ? 30 : 90);
-  const cands = await ytSearchDeep(recipe.search, maxDuration);
-  if (!cands.length) throw new Error(`No YouTube results ≤${maxDuration}s for "${recipe.search}"`);
+  const allowed = (list: YtCandidate[]) => list.filter((c) => !isRejected(key, c.url));
+  let cands = allowed(await ytSearchDeep(recipe.search, maxDuration));
+  if (!cands.length) cands = allowed(await ytSearch(recipe.search, 25, maxDuration));
+  if (!cands.length) throw new Error(`No YouTube results ≤${maxDuration}s left for "${recipe.search}"`);
   const best = cands
     .map((c, i) => ({ c, s: scoreCandidate(c, { ...intent, greenScreen: recipe.greenScreen }) - i * 0.05 }))
     .sort((a, b) => b.s - a.s)[0]!.c;
-  cache[key] = { url: best.url, title: best.title, duration: best.duration, at: new Date().toISOString() };
-  ensureDir(paths.cache);
-  writeFileSync(paths.resolved, JSON.stringify(cache, null, 2));
+  updateResolved((all) => {
+    all[key] = { url: best.url, title: best.title, duration: best.duration, at: new Date().toISOString() };
+  });
   log(`resolved ${key} → ${best.url} (${best.title})`);
   return { url: best.url, title: best.title, duration: best.duration, via: 'search' };
 }
