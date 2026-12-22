@@ -1,12 +1,12 @@
 # grep-meme
 
-**Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a meme library: reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, including Indian, regional and anime memes. It runs locally with no account, no watermarks and no caps.
+**Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a video, and it finds the moments that deserve a reaction, casts memes for them, and places them to the frame. Reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, from any country and in any language. It runs locally with no account, no watermarks and no caps.
 
 This repo is a Claude Code plugin marketplace with two plugins:
 
 | Plugin | Folder | Approach |
 |---|---|---|
-| **grep-meme** | [`hybrid/`](hybrid) | A community **index of meme recipes** (no media in the repo) plus free APIs (KLIPY, YouTube, Myinstants, Freesound, Imgflip). Fetched and trimmed locally with yt-dlp and ffmpeg, with offline semantic search and edit-ready prep (green-screen keying, 9:16, loudness). |
+| **grep-meme** | [`hybrid/`](hybrid) | Reads your video, then casts and places memes in it. Searches a community **index of meme recipes** (no media in the repo), your installed packs and free APIs (KLIPY, YouTube, Myinstants, Freesound, Imgflip). Exports to Remotion, HyperFrames, mp4 or a cue sheet. |
 | **grep-meme-packs** | [`packs/`](packs) | Self-hosted, versioned **media packs** you install and search offline: clips with audio, GIFs, transparent stickers, SFX and templates, with sha256 checks and a takedown blocklist. See [packs/README.md](packs/README.md). |
 
 ## Quick start (Claude Code)
@@ -16,9 +16,35 @@ This repo is a Claude Code plugin marketplace with two plugins:
 /plugin install grep-meme@grep-meme
 ```
 
-Then ask: *"add a couple of well-timed memes to this Remotion video"*, or *"find me an Indian reaction clip for 'something is fishy'"*.
+Then ask: *"add a couple of well-timed memes to this Remotion video"*, or *"find me a reaction clip for 'something is fishy'"*.
 
 Setup for other agents (Codex, Cursor, Gemini CLI, VS Code), all tools, the CLI and configuration: see **[hybrid/README.md](hybrid/README.md)**.
+
+## How it works
+
+The agent makes the jokes. The tools do the arithmetic.
+
+![The workflow in six steps: read, write, cast, pick, place, check. All steps share one plan file.](docs/workflow/after.png)
+
+1. **Read.** `read_video` writes down what is said and when, on your machine, in any language. It measures every pause and finds cuts and loud moments. A script works too, if nothing is recorded yet.
+2. **Write.** The agent picks the few lines that deserve a reaction, and says what each reaction should mean. This is the only step where taste matters, so it gets the attention.
+3. **Cast.** `cast_memes` searches every source for all moments at once and ranks the results together: how well they fit, the language, what worked before and what you used recently.
+4. **Pick.** `pick_memes` downloads each choice, cuts it to its best moment, fits it to your video and measures its loudness. The agent looks at real frames. Right clips are confirmed. Wrong ones are replaced and don't come back.
+5. **Place.** `place_memes` works out the exact frame, volume and position. If a clip with sound doesn't fit into a pause, the video waits for it, so two voices never have to compete.
+6. **Check.** The agent sees each meme just before, during and just after, and changes what is off.
+
+Everything lives in one file, `meme-plan.json`. Memes are tied to lines rather than seconds, so they move along when you re-cut the video.
+
+<details>
+<summary>How it worked before (0.1)</summary>
+
+![The old workflow: seven steps by hand, repeated for every meme.](docs/workflow/before.png)
+
+The older tools are still there. They are the quick way to find a single meme.
+
+</details>
+
+The pictures are made from [`docs/workflow/`](docs/workflow) with `render.sh`.
 
 ## Contributing
 

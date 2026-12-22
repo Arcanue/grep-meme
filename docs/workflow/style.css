@@ -1,0 +1,24 @@
+:root { --ink:#16202a; --soft:#566472; --ground:#eef2f5; --paper:#fff; --line:#cfd8e0; --agent:#c8440b; --agent-bg:#fdebe2; --tool:#0b6b7e; --tool-bg:#e0f1f4; --plan:#f3c23c; --plan-bg:#fff6d9; --bad:#9b1c4a; }
+* { box-sizing:border-box; margin:0; }
+body { width:1600px; background:var(--ground); color:var(--ink); font-family:"Avenir Next","Helvetica Neue",Arial,sans-serif; font-size:26px; line-height:1.36; padding:64px 64px 60px; }
+h1 { font-size:58px; line-height:1.08; font-weight:700; letter-spacing:-.015em; }
+.sub { font-size:29px; color:var(--soft); margin-top:14px; max-width:1240px; }
+.key { display:flex; gap:34px; margin:30px 0 34px; font-size:24px; color:var(--soft); }
+.key span { display:flex; align-items:center; gap:12px; }
+.key i { width:26px; height:26px; border-radius:6px; display:block; }
+.mono { font-family:Menlo,monospace; font-size:.86em; letter-spacing:-.02em; }
+.row { display:grid; align-items:stretch; }
+.card { background:var(--paper); border-left:12px solid var(--tool); border-radius:0 14px 14px 0; padding:24px 30px 24px 28px; }
+.card.agent { border-color:var(--agent); }
+.card.both { border-image:linear-gradient(var(--tool) 50%, var(--agent) 50%) 1; }
+.head { display:flex; align-items:baseline; gap:18px; }
+.n { font-size:34px; font-weight:700; width:34px; }
+.name { font-size:34px; font-weight:700; letter-spacing:-.01em; }
+.who { font-size:22px; font-weight:600; padding:3px 14px 4px; border-radius:99px; background:var(--tool-bg); color:var(--tool); }
+.who.agent { background:var(--agent-bg); color:var(--agent); }
+.card p { margin:6px 0 0 52px; }
+.eg { margin:12px 0 0 52px; background:var(--ground); border-radius:8px; padding:10px 18px; font-size:24px; }
+.eg b { font-weight:600; }
+.arrow { height:30px; position:relative; }
+.arrow::before { content:""; position:absolute; left:42px; top:0; height:18px; border-left:4px solid #93a3b1; }
+.arrow::after { content:""; position:absolute; left:34px; top:14px; border:10px solid transparent; border-top:14px solid #93a3b1; border-bottom:0; }

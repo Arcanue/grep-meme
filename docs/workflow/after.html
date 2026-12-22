@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>grep-meme now</title><link rel="stylesheet" href="style.css">
+<style>
+.wrap { position:relative; }
+.row { grid-template-columns:1010px 1fr; gap:0; }
+.spine { position:absolute; right:0; top:0; bottom:0; width:392px; background:var(--plan-bg); border:4px solid var(--plan); border-radius:16px; }
+.adds { position:relative; padding:0 24px 0 100px; align-self:center; font-size:25px; }
+.adds::before { content:""; position:absolute; left:6px; top:50%; width:64px; border-top:4px solid #93a3b1; }
+.adds::after { content:""; position:absolute; left:64px; top:50%; border:10px solid transparent; border-left:14px solid #93a3b1; border-right:0; margin-top:-8px; }
+.adds b { display:block; font-weight:600; }
+.adds.back::after { left:4px; border-left:0; border-right:14px solid #93a3b1; } .adds.back::before { left:14px; width:62px; }
+.start { display:inline-block; background:var(--ink); color:#fff; border-radius:12px; padding:14px 26px; font-weight:600; font-size:27px; }
+.planhead { position:absolute; right:0; top:-86px; width:392px; }
+.planhead b { font-size:27px; } .planhead span { display:block; font-size:23px; color:var(--soft); }
+.out { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
+.out div { background:var(--paper); border-radius:12px; padding:18px 22px; font-size:24px; border-top:8px solid var(--tool); }
+.out b { display:block; font-size:27px; }
+h2 { font-size:34px; margin:46px 0 8px; letter-spacing:-.01em; }
+.note { color:var(--soft); margin-bottom:18px; }
+.tl { background:var(--ink); border-radius:16px; padding:26px 28px 22px; }
+.track { position:relative; height:62px; margin-bottom:10px; }
+.track label { position:absolute; left:0; top:15px; width:110px; color:#aebbc6; font-size:22px; }
+.lane { position:absolute; left:120px; right:0; top:0; bottom:0; background:#22303c; border-radius:6px; overflow:visible; }
+.clip { position:absolute; top:4px; bottom:4px; border-radius:5px; background:#5b7083; color:#fff; font-size:21px; font-weight:600; display:flex; align-items:center; justify-content:center; white-space:nowrap; overflow:hidden; }
+.clip.m { background:var(--plan); color:var(--ink); }
+.ruler { position:relative; height:28px; margin-left:120px; color:#aebbc6; font-size:20px; }
+.ruler span { position:absolute; transform:translateX(-50%); }
+.mem { display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; }
+.mem div { background:var(--plan-bg); border-radius:12px; padding:18px 22px; font-size:25px; } .mem b { display:block; font-size:27px; }
+</style>
+<h1>Now: start from the video</h1>
+<p class="sub">The agent makes the jokes. The tools do the arithmetic. Any number of memes takes about five calls, in any language.</p>
+<div class="key"><span><i style="background:var(--agent)"></i>the agent decides</span><span><i style="background:var(--tool)"></i>a tool does it</span><span><i style="background:var(--plan)"></i>what the project remembers</span></div>
+<div style="position:relative;height:86px"><span class="start">Your video, or only its script</span></div>
+<div class="wrap"><div class="planhead"><b>The plan file</b><span>All steps share it</span></div><div class="spine"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">1</span><span class="name">Read</span><span class="who mono">read_video</span></div><p>Writes down what is said and when, measures every pause, finds cuts and loud moments.</p><div class="eg">Line 5, at 10.8 s: <b>“Nobody had a backup.”</b> Then 1.6 s of quiet.</div></div><div class="adds"><b>Lines and pauses</b>loudness, size, length</div></div><div class="arrow"></div>
+<div class="row"><div class="card agent"><div class="head"><span class="n">2</span><span class="name">Write</span><span class="who agent">agent</span></div><p>Chooses the few lines that deserve a reaction, and says what each reaction should mean.</p><div class="eg">After line 5: <b>it all failed, and it’s their own fault.</b> Fill the screen.</div></div><div class="adds"><b>Moments</b>tied to a line, not a second</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">3</span><span class="name">Cast</span><span class="who mono">cast_memes</span></div><p>Searches the index, your packs and live sources for every moment at once, then ranks them together.</p><div class="eg"><b>A</b> Directed by Robert B. Weide &nbsp; <b>B</b> Mission failed &nbsp; <b>C</b> Mission failed (Golmaal)</div></div><div class="adds"><b>Candidates</b>A, B, C for each moment</div></div><div class="arrow"></div>
+<div class="row"><div class="card both"><div class="head"><span class="n">4</span><span class="name">Pick</span><span class="who mono">pick_memes</span><span class="who agent">agent looks</span></div><p>Downloads the choice, cuts it to its best moment and fits it to the video. The agent looks at real frames: right ones are confirmed, wrong ones are replaced.</p><div class="eg">A, seconds 0.1 to 2.6 of the source: <b>confirmed.</b></div></div><div class="adds"><b>Finished clips</b>confirmed by eye</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">5</span><span class="name">Place</span><span class="who mono">place_memes</span></div><p>Works out the exact frame, volume and position. Stops if two clips collide or one isn’t confirmed, and warns if a clip talks over someone.</p><div class="eg">The clip has sound and needs 2.5 s, so <b>the video pauses at frame 350.</b></div></div><div class="adds back"><b>Reads the whole plan</b>and turns it into frames</div></div><div class="arrow"></div>
+<div class="row"><div class="card agent"><div class="head"><span class="n">6</span><span class="name">Check</span><span class="who agent">agent looks</span></div><p>Sees each meme just before, during and just after. To change one, edit the plan and place again.</p></div><div class="adds"><b>Changes</b>if something is off</div></div>
+</div>
+<h2>What you get</h2><p class="note">One plan, four ways to use it.</p>
+<div class="out"><div><b>Remotion</b>a component to wrap your video in</div><div><b>HyperFrames</b>clips to paste into the composition</div><div><b>Finished mp4</b>next to your original, which stays as it was</div><div><b>Cue sheet</b>for Premiere, Final Cut and DaVinci</div></div>
+<h2>The example, on the timeline</h2><p class="note">A real test run: a 19.7 s video became 22.3 s with four meme moments.</p>
+<div class="tl" id="tl"></div>
+<h2>What it remembers for next time</h2><p class="note">Kept on your machine, across all your videos.</p>
+<div class="mem"><div><b>Rejected</b>That video is never offered for that meme again.</div><div><b>Confirmed</b>The exact video and trim are used straight away.</div><div><b>Shared, if you want</b><span class="mono">grep-meme pins</span> writes them into your clone of the index, for a pull request.</div></div>
+<script>
+const total=22.267, cut=11.667, hold=2.533, at=t=>t>=cut?t+hold:t, pc=t=>(t/total*100).toFixed(2)+'%';
+const said=[[.2,1.66,'1'],[3.1,4.34,'2'],[5.16,6.38,'3'],[8.16,9.56,'4'],[10.78,11.6,'5'],[13.16,15.26,'6'],[16.46,17.24,'7']].map(([a,b,n])=>[at(a),at(a)+b-a,n]);
+const track=(name,items,m)=>`<div class="track"><label>${name}</label><div class="lane">${items.map(([a,b,n])=>`<div class="clip ${m?'m':''}" style="left:${pc(a)};width:${pc(b-a)}">${n}</div>`).join('')}</div></div>`;
+document.getElementById('tl').innerHTML=track('Lines',said)+track('Video',[[0,cut,'your video'],[cut+hold,total,'your video']])+track('Clips',[[cut,cut+hold,'Directed by…'],[17.867,19.667,'Sus']],1)+track('Sounds',[[1.667,3.167,'dun dun'],[9.367,10.827,'boom']],1)+track('Zoom',[[9.433,9.933,'']],1)+`<div class="ruler">${[0,5,10,15,20].map(s=>`<span style="left:${pc(s)}">${s} s</span>`).join('')}</div>`;
+</script><script>document.documentElement.dataset.height = document.body.offsetHeight;</script></html>

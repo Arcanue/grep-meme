@@ -1,6 +1,8 @@
 # Contributing to grep-meme
 
-## Add a meme (most wanted: Indian & regional memes)
+## Add a meme
+
+Most wanted: memes that everyone in your country or language knows and nobody else has added yet. The index has plenty of global and Indian ones; the rest of the world is wide open.
 
 Each meme is one YAML file in `hybrid/index/<clips|sfx>/<id>.yaml`. The index stores **recipes**: how to find the meme (a YouTube search query and/or a pinned URL with start/end seconds). It never stores the media itself.
 
@@ -17,11 +19,15 @@ The easy ways:
 
 Then `node src/cli.ts validate` and open a PR.
 
+### Pin the right video
+
+Most entries only have a search, so they can fetch the wrong upload. If you confirmed clips while editing, share them: `node src/cli.ts pins --repo ..` writes the exact video and trim into the entries, and keeps the search as a fallback.
+
 ### What makes a good entry
 
 - **`description`**: say what happens, then *"Use when/for …"* with the situations an editor would use it in. Semantic search reads this.
 - **`source.search`**: a query that reliably finds a **short** upload (template, green screen, under 30 s). Always include it, even with a pinned `url`, so dead links heal themselves.
-- `quote` in the original wording (romanised Hinglish is fine), plus `language`, `region`, `emotions` (1–4 moods), and `origin` (leave `name`/`year` out if unsure).
+- `quote` in the original wording, the way people type it, plus `language`, `region`, `emotions` (1–4 moods), and `origin` (leave `name`/`year` out if unsure).
 - `green_screen: true` for green-screen templates.
 
 ### Not accepted
@@ -40,6 +46,8 @@ node src/cli.ts doctor          # Node runs the TypeScript sources directly
 - Node 22.18+. Imports use `.ts` extensions; only erasable TypeScript syntax is allowed (no enums or parameter properties).
 - MCP stdout is the protocol channel. Log only to stderr (`log()` in `src/util.ts`).
 - If you change search, keep `test/search-eval.test.ts` green, and add eval queries for new kinds of memes.
+- Everything that decides how a meme is timed, mixed, sized or spaced is in `src/edit/rules.ts`. `src/edit/place.ts` turns a plan into frames and is pure, so test changes there. Every exporter reads its result and must not do timing of its own.
+- `test/workflow.test.ts` runs the whole workflow offline on generated media.
 - A new live source implements `Provider` (`src/types.ts`) and is registered in `src/engine.ts`.
 
 ## Takedowns

@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>grep-meme before</title><link rel="stylesheet" href="style.css">
+<style>
+.wrap { position:relative; padding-left:96px; }
+.loop { position:absolute; left:22px; top:60px; bottom:60px; width:74px; border:5px solid #93a3b1; border-right:0; border-radius:26px 0 0 26px; }
+.loop::before { content:""; position:absolute; right:-4px; top:-14px; border:12px solid transparent; border-left:18px solid #93a3b1; border-right:0; }
+.loop b { position:absolute; left:-32px; top:50%; transform:translate(-50%,-50%) rotate(-90deg); white-space:nowrap; background:var(--ground); padding:4px 16px; font-size:25px; font-weight:600; margin-left:30px; }
+.row { grid-template-columns:830px 1fr; gap:34px; }
+.bad { align-self:center; color:var(--bad); font-size:26px; padding-left:44px; position:relative; }
+.bad::before { content:"✕"; position:absolute; left:4px; font-weight:700; }
+.foot { margin:34px 0 0 96px; font-size:28px; }
+</style>
+<h1>Before: start from a search box</h1>
+<p class="sub">How the hybrid plugin worked up to version 0.1. It holds recipes for memes, not the videos, and the agent runs every step by hand, one meme at a time.</p>
+<div class="key"><span><i style="background:var(--agent)"></i>the agent decides</span><span><i style="background:var(--tool)"></i>a tool does it</span><span style="color:var(--bad)"><b>✕</b>where it goes wrong</span></div>
+<div class="wrap"><div class="loop"><b>again for every meme, about 5 calls each</b></div>
+<div class="row"><div class="card agent"><div class="head"><span class="n">1</span><span class="name">Find a moment</span><span class="who agent">agent</span></div><p>Reads the script and picks a line that needs a reaction.</p></div><div class="bad">No tool reads the video, so the times are guesses.</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">2</span><span class="name">Search</span><span class="who mono">search_memes</span></div><p>Looks in the community index, KLIPY, YouTube, Myinstants, Freesound and Imgflip.</p></div><div class="bad">One moment per search. Some sources assume India, whatever the video’s language.</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">3</span><span class="name">Compare</span><span class="who mono">preview_meme</span></div><p>Shows a picture of a result.</p></div><div class="bad">For index and YouTube results, that is only a thumbnail.</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">4</span><span class="name">Download</span><span class="who mono">fetch_meme</span></div><p>Runs the recipe: a YouTube search, then a download to your machine.</p></div><div class="bad">It can bring a parody or another scene.</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">5</span><span class="name">Look again</span><span class="who mono">preview_meme</span></div><p>Shows four frames of the real file.</p></div><div class="bad">A wrong clip is thrown away, then comes back next time.</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">6</span><span class="name">Prepare</span><span class="who mono">prepare_meme</span></div><p>Trims, crops, removes green screens, evens out loudness.</p></div><div class="bad">The agent guesses where the good part starts.</div></div><div class="arrow"></div>
+<div class="row"><div class="card agent"><div class="head"><span class="n">7</span><span class="name">Place it</span><span class="who agent">agent</span></div><p>Works out frame, volume and position from written rules, then writes the Remotion or ffmpeg code.</p></div><div class="bad">Every number is done by hand, and nothing checks the result.</div></div>
+</div>
+<script>document.documentElement.dataset.height = document.body.offsetHeight;</script></html>

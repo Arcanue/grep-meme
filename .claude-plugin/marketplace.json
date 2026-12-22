@@ -1,17 +1,17 @@
 {
   "name": "grep-meme",
-  "description": "Open-source meme tooling for AI video editing: find, fetch and prep memes, GIFs, stickers and meme sounds.",
+  "description": "Open-source meme tooling for AI video editing: find the moments in a video that deserve a meme, cast it, and place it to the frame.",
   "owner": { "name": "grep-meme contributors", "url": "https://github.com/cyvenus/grep-meme" },
   "plugins": [
     {
       "name": "grep-meme",
       "source": "./hybrid",
-      "description": "Community meme index + free APIs (KLIPY, YouTube, Myinstants, Freesound, Imgflip). No media stored in the repo; fetched locally with yt-dlp/ffmpeg."
+      "description": "Reads your video in any language, casts memes from a community index, installed packs and free APIs, and places them in Remotion, HyperFrames, mp4 or a cue sheet. No media stored in the repo; fetched locally with yt-dlp/ffmpeg."
     },
     {
       "name": "grep-meme-packs",
       "source": "./packs",
-      "description": "Self-hosted, offline meme media packs (clips with audio, GIFs, alpha stickers, SFX, templates; Indian/Hinglish packs) with an open pack format, Hugging Face/GitHub hosting, sha256 verification and a takedown blocklist."
+      "description": "Self-hosted, offline meme media packs (clips with audio, GIFs, alpha stickers, SFX, templates) with an open pack format, Hugging Face/GitHub hosting, sha256 verification and a takedown blocklist."
     }
   ]
 }
