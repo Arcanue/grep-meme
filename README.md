@@ -1,6 +1,6 @@
 # grep-meme
 
-**Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a video, and it finds the moments that deserve a reaction, casts memes for them, and places them to the frame. Reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, from any country and in any language. It runs locally with no account, no watermarks and no caps.
+**Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a video, or let it make one, and it finds the moments that deserve a reaction, casts memes for them, and places them to the frame. Reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, from any country and in any language. It runs locally with no account, no watermarks and no caps.
 
 This repo is a Claude Code plugin marketplace with two plugins:
 
@@ -26,14 +26,16 @@ The agent makes the jokes. The tools do the arithmetic.
 
 ![The workflow in six steps: read, write, cast, pick, place, check. All steps share one plan file.](docs/workflow/after.png)
 
-1. **Read.** `read_video` writes down what is said and when, on your machine, in any language. It measures every pause and finds cuts and loud moments. A script works too, if nothing is recorded yet.
+1. **Read.** `read_video` writes down what is said and when, on your machine, in any language. It measures every pause and finds cuts and loud moments. The film doesn't have to exist yet: a script, a voice-over or the scenes of a film made in code work too.
 2. **Write.** The agent picks the few lines that deserve a reaction, and says what each reaction should mean. This is the only step where taste matters, so it gets the attention.
 3. **Cast.** `cast_memes` searches every source for all moments at once and ranks the results together: how well they fit, the language, what worked before and what you used recently.
 4. **Pick.** `pick_memes` downloads each choice, cuts it to its best moment, fits it to your video and measures its loudness. The agent looks at real frames. Right clips are confirmed. Wrong ones are replaced and don't come back.
 5. **Place.** `place_memes` works out the exact frame, volume and position. If a clip with sound doesn't fit into a pause, the video waits for it, so two voices never have to compete.
 6. **Check.** The agent sees each meme just before, during and just after, and changes what is off.
 
-Everything lives in one file, `meme-plan.json`. Memes are tied to lines rather than seconds, so they move along when you re-cut the video.
+Everything lives in one file, `meme-plan.json`. Memes are tied to lines rather than seconds, so they move along when you record the script or re-cut the video.
+
+That makes it work while a film is being made. An agent building one in HyperFrames or Remotion can cast the memes with the script, place them once the voice-over or the scene times exist, and render everything together.
 
 <details>
 <summary>How it worked before (0.1)</summary>

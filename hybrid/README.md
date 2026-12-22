@@ -1,6 +1,6 @@
 # grep-meme
 
-**Memes for AI video editing.** A local MCP server and Claude Code plugin that reads your video, finds memes for the moments that deserve one, and places them to the frame: reaction clips (with audio), GIFs, transparent stickers, meme sounds and punch-ins. It follows the language of your video. The curated index has global, anime and Indian memes so far, and [grows by pull request](#contributing-memes).
+**Memes for AI video editing.** A local MCP server and Claude Code plugin that reads your video (or the script, voice-over or scenes of one you are still making), finds memes for the moments that deserve one, and places them to the frame: reaction clips (with audio), GIFs, transparent stickers, meme sounds and punch-ins. It follows the language of your video. The curated index has global, anime and Indian memes so far, and [grows by pull request](#contributing-memes).
 
 It's a free, open-source alternative to hosted meme-clip services. There are no watermarks, no daily caps and no account. It works with Claude Code, Codex, Cursor, Gemini CLI, VS Code and any other MCP client.
 
@@ -78,7 +78,7 @@ For memes in a video. All four share the plan in `dir`:
 
 | Tool | What it does |
 |---|---|
-| `read_video` | Lines with times, the quiet after each, cuts, loud moments, loudness, a filmstrip, and how many memes fit. Takes `transcript` or `script`, `language`, `region`, `style` (dry, balanced, chaotic) and `purpose` (`commercial` offers only cleared memes). |
+| `read_video` | Lines with times, the quiet after each, cuts, loud moments, loudness, a filmstrip, and how many memes fit. Before there is a video, takes a `script`, a voice-over or `scenes`. Also takes `transcript`, `language`, `region`, `style` (dry, balanced, chaotic) and `purpose` (`commercial` offers only cleared memes). |
 | `cast_memes` | Candidates for every beat in one call, with reasons and a picture. |
 | `pick_memes` | Prepares choices and shows their frames. Then `confirm` or `reject`. Also takes your own `file` or a `url`. |
 | `place_memes` | Checks the plan, writes `cues.md`, `export`s to Remotion or HyperFrames, or `render`s an mp4 next to the original. |
@@ -102,6 +102,7 @@ The same engine is available from your terminal:
 
 ```bash
 npx grep-meme read ./memes talk.mp4 --style balanced
+npx grep-meme read ./memes --transcript script.txt --size 1080x1920@30   # nothing recorded yet
 npx grep-meme cast ./memes --from beats.json
 npx grep-meme pick ./memes --from picks.json
 npx grep-meme place ./memes --render draft

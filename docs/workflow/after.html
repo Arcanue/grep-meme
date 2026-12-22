@@ -8,7 +8,8 @@
 .adds::after { content:""; position:absolute; left:64px; top:50%; border:10px solid transparent; border-left:14px solid #93a3b1; border-right:0; margin-top:-8px; }
 .adds b { display:block; font-weight:600; }
 .adds.back::after { left:4px; border-left:0; border-right:14px solid #93a3b1; } .adds.back::before { left:14px; width:62px; }
-.start { display:inline-block; background:var(--ink); color:#fff; border-radius:12px; padding:14px 26px; font-weight:600; font-size:27px; }
+.start { display:inline-block; color:var(--ink); padding:18px 0; font-weight:600; font-size:30px; }
+.stages { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; } .stages div { background:var(--ink); color:#c6d1da; border-radius:12px; padding:18px 22px; font-size:24px; } .stages b { display:block; font-size:28px; color:#fff; }
 .planhead { position:absolute; right:0; top:-86px; width:392px; }
 .planhead b { font-size:27px; } .planhead span { display:block; font-size:23px; color:var(--soft); }
 .out { display:grid; grid-template-columns:repeat(4,1fr); gap:18px; }
@@ -27,17 +28,19 @@ h2 { font-size:34px; margin:46px 0 8px; letter-spacing:-.01em; }
 .mem { display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; }
 .mem div { background:var(--plan-bg); border-radius:12px; padding:18px 22px; font-size:25px; } .mem b { display:block; font-size:27px; }
 </style>
-<h1>Now: start from the video</h1>
-<p class="sub">The agent makes the jokes. The tools do the arithmetic. Any number of memes takes about five calls, in any language.</p>
+<h1>Now: start from the film</h1>
+<p class="sub">The agent makes the jokes. The tools do the arithmetic. It works on a finished video and while one is still being made, in any language.</p>
 <div class="key"><span><i style="background:var(--agent)"></i>the agent decides</span><span><i style="background:var(--tool)"></i>a tool does it</span><span><i style="background:var(--plan)"></i>what the project remembers</span></div>
-<div style="position:relative;height:86px"><span class="start">Your video, or only its script</span></div>
+<h2 style="margin:0 0 16px">Start with whatever exists</h2>
+<div class="stages"><div><b>Only a script</b>cast and pick now, place later</div><div><b>A voice-over</b>place, and build the film to fit</div><div><b>Scenes in code</b>place, even if nobody talks</div><div><b>A finished video</b>place, and render an mp4</div></div>
+<div style="height:112px"></div>
 <div class="wrap"><div class="planhead"><b>The plan file</b><span>All steps share it</span></div><div class="spine"></div>
-<div class="row"><div class="card"><div class="head"><span class="n">1</span><span class="name">Read</span><span class="who mono">read_video</span></div><p>Writes down what is said and when, measures every pause, finds cuts and loud moments.</p><div class="eg">Line 5, at 10.8 s: <b>“Nobody had a backup.”</b> Then 1.6 s of quiet.</div></div><div class="adds"><b>Lines and pauses</b>loudness, size, length</div></div><div class="arrow"></div>
+<div class="row"><div class="card"><div class="head"><span class="n">1</span><span class="name">Read</span><span class="who mono">read_video</span></div><p>Takes whatever exists. Writes down what is said and when, measures every pause, finds cuts and loud moments.</p><div class="eg">Line 5, at 10.8 s: <b>“Nobody had a backup.”</b> Then 1.6 s of quiet.</div></div><div class="adds"><b>Lines and pauses</b>loudness, size, length</div></div><div class="arrow"></div>
 <div class="row"><div class="card agent"><div class="head"><span class="n">2</span><span class="name">Write</span><span class="who agent">agent</span></div><p>Chooses the few lines that deserve a reaction, and says what each reaction should mean.</p><div class="eg">After line 5: <b>it all failed, and it’s their own fault.</b> Fill the screen.</div></div><div class="adds"><b>Moments</b>tied to a line, not a second</div></div><div class="arrow"></div>
 <div class="row"><div class="card"><div class="head"><span class="n">3</span><span class="name">Cast</span><span class="who mono">cast_memes</span></div><p>Searches the index, your packs and live sources for every moment at once, then ranks them together.</p><div class="eg"><b>A</b> Directed by Robert B. Weide &nbsp; <b>B</b> Mission failed &nbsp; <b>C</b> Mission failed (Golmaal)</div></div><div class="adds"><b>Candidates</b>A, B, C for each moment</div></div><div class="arrow"></div>
 <div class="row"><div class="card both"><div class="head"><span class="n">4</span><span class="name">Pick</span><span class="who mono">pick_memes</span><span class="who agent">agent looks</span></div><p>Downloads the choice, cuts it to its best moment and fits it to the video. The agent looks at real frames: right ones are confirmed, wrong ones are replaced.</p><div class="eg">A, seconds 0.1 to 2.6 of the source: <b>confirmed.</b></div></div><div class="adds"><b>Finished clips</b>confirmed by eye</div></div><div class="arrow"></div>
 <div class="row"><div class="card"><div class="head"><span class="n">5</span><span class="name">Place</span><span class="who mono">place_memes</span></div><p>Works out the exact frame, volume and position. Stops if two clips collide or one isn’t confirmed, and warns if a clip talks over someone.</p><div class="eg">The clip has sound and needs 2.5 s, so <b>the video pauses at frame 350.</b></div></div><div class="adds back"><b>Reads the whole plan</b>and turns it into frames</div></div><div class="arrow"></div>
-<div class="row"><div class="card agent"><div class="head"><span class="n">6</span><span class="name">Check</span><span class="who agent">agent looks</span></div><p>Sees each meme just before, during and just after. To change one, edit the plan and place again.</p></div><div class="adds"><b>Changes</b>if something is off</div></div>
+<div class="row"><div class="card agent"><div class="head"><span class="n">6</span><span class="name">Check</span><span class="who agent">agent looks</span></div><p>Sees each meme just before, during and just after, whichever tool rendered the film. To change one, edit the plan and place again.</p></div><div class="adds"><b>Changes</b>if something is off</div></div>
 </div>
 <h2>What you get</h2><p class="note">One plan, four ways to use it.</p>
 <div class="out"><div><b>Remotion</b>a component to wrap your video in</div><div><b>HyperFrames</b>clips to paste into the composition</div><div><b>Finished mp4</b>next to your original, which stays as it was</div><div><b>Cue sheet</b>for Premiere, Final Cut and DaVinci</div></div>

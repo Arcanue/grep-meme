@@ -1,18 +1,20 @@
 # Working with the tool that makes the video
 
-grep-meme adds the memes; something else usually makes the film. Whichever it is, the order is the same:
+grep-meme adds the memes; something else usually makes the film. They work side by side from the first draft of the script:
 
-1. The film gets a script, a voice-over or a draft render.
-2. `read_video` reads that. Its times are the film's times.
-3. Beats are cast, picked and confirmed.
-4. `place_memes` writes the result in the film's own format.
-5. The film is rendered with its own tool, and `place_memes {review_file}` checks the outcome.
+1. **Script.** `read_video {script, canvas}`, then write the beats, cast and pick. Knowing the memes this early lets the film leave room for them.
+2. **Voice-over, or scene times.** Read again with the audio file as `video`, or with `scenes`. Now the times are real, so `place_memes` can write the code.
+3. **Build** the film around that, in its own tool.
+4. **Draft render, without memes.** Read it. Pick green-screen clips again, and they stand in the film's own picture. Place.
+5. **Final render** with its own tool. `place_memes {review_file}` shows every meme just before, during and after.
 
-Read the film again if its timing changes. Beats stay attached to their lines, not to seconds, so they move with it.
+Start wherever the film is: a finished video starts at 4. Read again whenever the timing changes; beats belong to lines, not to seconds.
+
+A clip that needs room pauses the film. When you are still building it, treat that pause as a scene of its own.
 
 ## Remotion
 
-- `dir`: `<project>/public/memes`. `video`: a draft render of the composition, not the raw recording. Memes are levelled against what you read, and Remotion plays mono recordings 3 dB quieter than other players do.
+- `dir`: `<project>/public/memes`.
 - `place_memes {export: ["remotion"]}` writes `src/MemeTrack.tsx` (or into `code_dir`). Wrap the finished composition in it:
 
 ```tsx
@@ -33,10 +35,11 @@ const WithMemes: React.FC = () => (
 
 ## HyperFrames
 
-- `dir`: `<project>/assets/memes`. `video`: a draft render.
+- `dir`: `<project>/assets/memes`.
 - `place_memes {export: ["hyperframes"]}` writes `memes.html` in the same folder: timed `<video>` and `<audio>` clips to paste into the root composition.
-- Comments at the top give the new `data-duration`, and say from which point everything else moves later when the film pauses for a clip. If the film is one piece of footage, the split version is there to copy.
-- Punch-ins come as timeline lines. They scale a wrapper inside the clip, not the clip itself.
+- Comments at the top give the new `data-duration`. When the film pauses for a clip, they also give the new start time of every later line or scene, and the voice-over or footage already split in two, ready to copy.
+- A scene that is on screen when the pause comes is split the same way: end it at the pause and continue it after.
+- Punch-ins come as timeline lines that scale `#film-wrap`. Put that wrapper around the film's scenes, or inside a single footage clip.
 - Run the HyperFrames check after pasting.
 
 ## A video file

@@ -1,7 +1,7 @@
 ---
 name: meme-editing
-description: Put memes into a video the way a good human editor would, in any language or culture. Reads the video or script, finds the moments that deserve a reaction, casts reaction clips, stickers, GIFs, meme sounds and punch-ins, checks them by eye, and places them to the frame in Remotion, HyperFrames, ffmpeg, Premiere, Final Cut or DaVinci. Use when making or editing a video, reel, short, explainer or launch film that should be funny or have memes in it, or when the user asks for memes, reaction clips, meme sounds or GIFs.
-when_to_use: The user is editing or generating a video and wants humour, reactions, meme moments or meme sound effects, or names a specific meme. Also when asked to find a meme, GIF, sticker or sound for a moment. Not for a request that only says a video feels generic or AI-made, with no mention of memes or humour.
+description: Put memes into a video the way a good human editor would, in any language or culture, whether the video is finished, half built in code or only a script. Finds the moments that deserve a reaction, casts reaction clips, stickers, GIFs, meme sounds and punch-ins, checks them by eye, and places them to the frame in Remotion, HyperFrames, ffmpeg, Premiere, Final Cut or DaVinci. Use when planning, making or editing a video, reel, short, explainer or launch film that should be funny or have memes in it, or when the user asks for memes, reaction clips, meme sounds or GIFs.
+when_to_use: The user is planning, editing or generating a video and wants humour, reactions, meme moments or meme sound effects, or names a specific meme. Also when asked to find a meme, GIF, sticker or sound for a moment. Use it as soon as that is clear, also in the middle of building a film with another skill; there is no need to finish or render the film first. Not for a request that only says a video feels generic or AI-made, with no mention of memes or humour.
 ---
 
 # Meme editing with grep-meme
@@ -10,21 +10,30 @@ You make the jokes; the tools do the arithmetic. They measure the video, search,
 
 Two jobs come up:
 
-- **Memes in a video**: the five steps below.
+- **Memes in a video**, finished or still being made: the five steps below.
 - **Just find one meme**: `search_memes` → `fetch_meme {id, dest_dir}` → `preview_meme {path}` to see that it's the right one → `prepare_meme` if it needs keying, cropping or trimming. Stop there.
 
-If another skill is making the video (HyperFrames, Remotion, a launch film, an explainer), it stays in charge of the film. Bring the memes in once the script or a draft render exists, and hand the result back in its format. See [references/integrations.md](references/integrations.md).
+If another skill is making the video (HyperFrames, Remotion, a launch film, an explainer), it stays in charge of the film, and you work alongside it: write the beats while the script is being written, so the film can leave room for them, and hand the result back in its format. See [references/integrations.md](references/integrations.md).
 
 ## The five steps
 
 One folder, `dir`, holds the plan (`meme-plan.json`) and the finished clips. Use `<project>/public/memes` for Remotion, `<project>/assets/memes` for HyperFrames, and any folder next to the video otherwise.
 
-### 1. Read: `read_video {dir, video}`
+### 1. Read: `read_video {dir, ...}`
 
-You get numbered lines with times, the quiet after each, cuts, loud moments, frames, and how many memes a video of this length can carry.
+Pass what exists. You don't have to wait for the film:
+
+| So far there is | Pass | You can |
+|---|---|---|
+| a script | `script`, `canvas` | write, cast and pick (times are estimates) |
+| a voice-over | `video`: the audio file | do everything, and build the film to fit |
+| a film in code, nobody talking | `scenes`, `canvas` | do everything; scenes act as lines |
+| a render or a recording | `video` | do everything, and render an mp4 |
+
+Call it again at each stage. Beats find their lines again even if the wording or the numbering changed, and the notes say which ones moved or lost their line. You get numbered lines with times, the quiet after each, cuts, loud moments, frames, and how many memes a video of this length can carry.
 
 - Pass `transcript` if there is one (SRT, VTT, Whisper, ElevenLabs or Remotion JSON). It beats speech recognition, above all for names, slang and mixed languages. Hindi in particular may be transcribed in Urdu script.
-- No recording yet? Pass `script`. You can cast and pick now; run `read_video` again on the recording before placing.
+- When you read a render, use one without memes in it.
 - Set `purpose: "commercial"` for ads, sponsored and brand videos. Ask if you can't tell: most famous memes are clips from films and shows that nobody has cleared.
 
 ### 2. Write the beats
@@ -44,7 +53,7 @@ Then give each beat the lightest role that works:
 
 | Role | What it does | Good for |
 |---|---|---|
-| `zoom` | punch in on the video itself | emphasis; no clip, no rights question |
+| `zoom` | punch in on the video itself | emphasis; no clip, no rights question. With text near the edges, use a smaller `size` such as 1.08 |
 | `sound` | one hit under the picture | stings, booms, small fails |
 | `overlay` | sticker or GIF on top | a comment while the talk goes on |
 | `cutaway` | a clip fills the screen | the one or two biggest laughs |
