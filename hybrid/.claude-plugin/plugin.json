@@ -1,6 +1,6 @@
 {
   "name": "grep-meme",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Reads your video, finds memes for the moments that deserve one, and places them to the frame: reaction clips with audio, GIFs, transparent stickers, meme sounds and punch-ins, in any language. Exports to Remotion, HyperFrames, mp4 or a cue sheet. Runs locally.",
   "author": { "name": "Arcanue", "url": "https://github.com/cyvenus/grep-meme" },
   "homepage": "https://github.com/cyvenus/grep-meme",
