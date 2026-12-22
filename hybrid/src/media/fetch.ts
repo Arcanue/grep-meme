@@ -245,7 +245,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     }
   }
   if ((IMAGE_FORMATS as readonly string[]).includes(fmt) && meme.kind !== 'image') notes.push('exported a still frame');
-  if (meme.greenScreen && !info.hasAlpha) notes.push('this is a green-screen clip: run prepare_meme with chromaKey:"auto" to make it transparent');
+  if (meme.greenScreen && !info.hasAlpha) notes.push('this is a green-screen clip: run prepare_meme with chroma_key:"auto" to make it transparent');
 
   return {
     path: out,

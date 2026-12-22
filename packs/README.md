@@ -63,7 +63,7 @@ npx grep-meme-packs install starter    # or ask the agent: install_pack {name: "
 | `trending_clips` | curated picks (pack maintainers' `featured` ranks), region-aware |
 | `get_clip` | every rendition, hash, license, origin |
 | `preview_clip` | contact-sheet image (alpha over a checkerboard), still, or waveform for sounds |
-| `fetch_clip` | lazy-download plus verify, copy into `dest_dir` (e.g. `public/memes`), optional conversion or trim. Video is always playable H.264/AAC mp4 and also saved as an audio-only mp3 (`audio_path`; `audio:false` to skip). Returns a Remotion/HyperFrames snippet and the credit line. |
+| `fetch_clip` | lazy-download plus verify, copy into `dest_dir` (e.g. `public/memes`), optional conversion or trim. mp4 results are H.264/AAC, so they play in default players; other formats (e.g. webm stickers with alpha) are kept unless you convert. Videos with sound also come with an audio-only mp3 (`audio_path`; `audio:false` to skip). Returns a Remotion/HyperFrames snippet and the credit line. |
 | `prepare_clip` | ffmpeg: chroma key → webm alpha / mov ProRes 4444, crop/fit aspect, trim, speed, fades, loudnorm, volume |
 | `list_packs` / `install_pack` / `update_packs` / `remove_pack` | manage the local library (install from registry names, `hf:org/repo`, `gh:owner/repo#tag`, URLs, folders or archives; `lazy` installs) |
 

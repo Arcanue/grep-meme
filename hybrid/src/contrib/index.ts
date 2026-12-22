@@ -90,7 +90,7 @@ export async function addEntry(
   const existing = loadIndex().entries.map((l) => l.entry);
   const duplicates = findDuplicates(entry, existing);
   if (duplicates.some((d) => d.why === 'same id') && !opts.overwrite) {
-    throw new Error(`An entry with id "${entry.id}" already exists. Pick a different id or pass overwrite.`);
+    throw new Error(`An entry with id "${entry.id}" already exists. Pick a different id, or replace it from the CLI with --overwrite.`);
   }
   const verification = opts.verify ? await verifySource(entry) : undefined;
 

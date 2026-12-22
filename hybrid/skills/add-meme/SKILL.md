@@ -13,7 +13,7 @@ The index stores **recipes, not media**: a title, the quote, a description of wh
 1. **Identify the meme.** Get the exact quote (original language, romanised Hinglish is fine), where it's from (film, show or viral, plus year if known), and what moment it's used for. Ask the user if it's unclear. Don't guess the origin; leave `origin.name` out if you're unsure.
 2. **Find a good source:**
    - `search_memes {query, sources: ["youtube"]}` for "<quote> meme template". Short uploads (under 20 s) titled "template", "green screen" or "no copyright" are ideal.
-   - `preview_meme` the best candidate to confirm it's the right moment.
+   - `fetch_meme` the best candidate, then `preview_meme {path}` on the downloaded file to confirm it's the right moment. Previewing a YouTube result by `id` only shows its thumbnail.
    - If the clip sits inside a longer video, note the `start`/`end` seconds.
 3. **Write a self-healing source.** Always include `search` (a query that reliably finds a short upload). Add `url` plus `start`/`end` only when you've confirmed a specific upload. If that URL dies, search takes over.
 4. **Save it** with `add_meme_to_index`:
@@ -22,14 +22,14 @@ The index stores **recipes, not media**: a title, the quote, a description of wh
    - `tags`: show/film, characters, actor, language words. `emotions`: 1–4 moods (shocked, suspicious, sad…).
    - `language` (`hi`, `ta`, `te`, `en`…), `region` (`IN`, `US`, `GLOBAL`), `origin {type, name?, year?}`.
    - `green_screen: true` if the source is a green-screen template.
-   - `verify: true` to check the source resolves.
+   - `verify: true` to see which video the source resolves to. `ok: true` only means something was found, so read `detail`: if the title it picked isn't this meme, or it says WEAK MATCH, fix `search` in the saved YAML and re-check with `npx grep-meme check-links <index dir> --only <id>`.
 
    With no `repo_dir`, it goes to the user's personal index (`~/.grep-meme/index`) and is searchable immediately.
-5. **Contribute upstream (optional):** pass `repo_dir` pointing at a clone of the grep-meme repo. Then run `grep-meme validate` and open a PR, using the commands the tool prints. The PR check validates the schema and duplicates automatically.
+5. **Contribute upstream (optional):** pass `repo_dir` pointing at a clone of the grep-meme repo. Then run `npx grep-meme validate <repo_dir>/hybrid/index` (without a folder it checks the bundled index, not your clone) and open a PR, using the commands the tool prints. The PR check validates the schema and duplicates automatically.
 
 ## Quality bar
 
-- One meme = one entry. No compilations, full episodes or 10-minute videos (`max_duration` is 30–60 s for clips, 15 s for SFX).
+- One meme = one entry. No compilations, full episodes or 10-minute videos (set `max_duration` to 15–40 s for clips and 5–15 s for SFX; left out, the limits are 90 s and 30 s).
 - No hate, slurs, sexual content or harassment of private individuals. Mark anything borderline `nsfw: true`.
 - Don't add memes that exist only to mock a real private person.
 - Keep descriptions factual and useful. Don't paste copyrighted lyrics or scripts beyond the meme quote itself.

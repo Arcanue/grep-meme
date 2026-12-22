@@ -92,7 +92,7 @@ export function createServer(): McpServer {
     {
       title: 'Search meme clips',
       description:
-        'Search installed meme packs (keyword + semantic, fused) for reaction clips, GIFs, transparent stickers, meme SFX and templates. Query with a quote, moment or vibe in 2-6 words ("shocked reaction", "arre bhai", "sad violin", "dramatic zoom"). Omit query to browse by filters (kind, length, language, region, tags). Returns ids for preview_clip / fetch_clip.',
+        'Search installed meme packs for reaction clips, GIFs, transparent stickers, meme SFX and templates. Matches both keywords and meaning, so start here for quotes, names and situations. Query with a quote, moment or vibe in 2-6 words ("shocked reaction", "arre bhai", "sad violin", "dramatic zoom"). Omit query to browse by filters (kind, length, language, region, tags). Returns ids for preview_clip / fetch_clip.',
       inputSchema: { query: z.string().optional(), ...filters, mode: z.enum(['hybrid', 'keyword', 'semantic']).optional() },
       annotations: { readOnlyHint: true },
     },
@@ -103,7 +103,7 @@ export function createServer(): McpServer {
     'semantic_search',
     {
       title: 'Semantic meme search',
-      description: 'Meaning-based search (local embedding model, offline) — best for describing a situation rather than a quote: "when the code finally compiles", "someone says something awkward in a meeting", "bhai ne kya bol diya".',
+      description: 'Search installed packs by meaning only (local embedding model, offline). search_clips already combines meaning with keywords; use this when it latches onto a literal word in a situation you described. Falls back to keyword search if the model is unavailable (semantic_used: false).',
       inputSchema: { query: z.string().min(1), ...filters },
       annotations: { readOnlyHint: true },
     },
@@ -171,7 +171,10 @@ export function createServer(): McpServer {
     {
       title: 'Preview clip',
       description: 'Look before you use: returns an image — a 4-frame contact sheet for video (transparent media over a checkerboard), the image itself, or a waveform for sounds. Pass an id, or a local path (e.g. after prepare_clip) to check framing/keying.',
-      inputSchema: { id: z.string().optional(), path: z.string().optional() },
+      inputSchema: {
+        id: z.string().optional().describe('Clip id. Pass this or path.'),
+        path: z.string().optional().describe('Local file path. Used if both are given.'),
+      },
       annotations: { readOnlyHint: true },
     },
     async ({ id, path }) => {
@@ -189,7 +192,7 @@ export function createServer(): McpServer {
     {
       title: 'Fetch clip into project',
       description:
-        'Get a clip as a file: downloads it if the pack was installed lazily (sha256-verified), then copies it into dest_dir (e.g. Remotion "public/memes", a HyperFrames project folder). Ask for another format (mp4, webm, mov, gif, mp3, wav, png…) to convert on the way; quick edits (start/end, aspect, loudnorm) are applied too. Video results are always playable in default players (H.264/AAC mp4) and also come with an audio-only mp3 (audio_path; pass audio:false to skip). Returns the path plus a ready Remotion/HyperFrames snippet and license/attribution to credit.',
+        'Get a clip as a file: downloads it if the pack was installed lazily (sha256-verified), then copies it into dest_dir (e.g. Remotion "public/memes", a HyperFrames project folder). Ask for another format (mp4, webm, mov, gif, mp3, wav, png…) to convert on the way; quick edits (start/end, aspect, loudnorm) are applied too. mp4 results are H.264/AAC, so they play in default players; other formats (e.g. webm stickers with alpha) are kept unless you ask to convert. Videos with sound also come with an audio-only mp3 (audio_path; pass audio:false to skip). Returns the path plus a ready Remotion/HyperFrames snippet and license/attribution to credit.',
       inputSchema: {
         id: z.string(),
         dest_dir: z.string().optional().describe('Folder to copy into (absolute or relative to the server cwd). Omit to get the library path.'),
@@ -220,27 +223,27 @@ export function createServer(): McpServer {
       description:
         'ffmpeg pipeline for an edit-ready asset (never modifies the pack library): chroma-key green/blue screens to transparency (chroma_key:"auto"), remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, speed, fades, loudness-normalise to -16 LUFS, volume, mute, convert. Transparent output → webm (VP9 alpha, browsers/Remotion) or mov (ProRes 4444, Premiere/Final Cut/DaVinci). Input: a clip id or a local file path.',
       inputSchema: {
-        id: z.string().optional(),
+        id: z.string().optional().describe('Clip id. Pass this or input; id is used if both are given.'),
         input: z.string().optional().describe('Local file path (e.g. from fetch_clip).'),
         output: z.string().optional().describe('Output path (e.g. public/memes/x.webm). Default: a cache/sibling path.'),
         format: z.enum(ALL_FORMATS).optional(),
         start: z.number().min(0).optional(),
         end: z.number().positive().optional(),
         chroma_key: z.string().optional().describe('"auto", "green", "blue" or "#RRGGBB".'),
-        similarity: z.number().min(0.01).max(1).optional(),
-        blend: z.number().min(0).max(1).optional(),
-        auto_crop: z.boolean().optional(),
-        aspect: z.string().optional(),
-        fit: z.enum(['cover', 'contain']).optional(),
+        similarity: z.number().min(0.01).max(1).optional().describe('Key tolerance (default 0.13). Raise if green fringes remain.'),
+        blend: z.number().min(0).max(1).optional().describe('Edge softness (default 0.06).'),
+        auto_crop: z.boolean().optional().describe('Remove letterbox/black bars.'),
+        aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
+        fit: z.enum(['cover', 'contain']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed).'),
         width: z.number().int().optional(),
         height: z.number().int().optional(),
         fps: z.number().optional(),
         speed: z.number().min(0.25).max(4).optional(),
-        loudnorm: z.boolean().optional(),
-        volume_db: z.number().min(-40).max(20).optional(),
+        loudnorm: z.boolean().optional().describe('Normalise to -16 LUFS so the meme sits well in a mix.'),
+        volume_db: z.number().min(-40).max(20).optional().describe('Gain in dB, e.g. -6. Applied before loudnorm, which mostly cancels it, so use one or the other.'),
         mute: z.boolean().optional(),
-        fade_in: z.number().min(0).max(5).optional(),
-        fade_out: z.number().min(0).max(5).optional(),
+        fade_in: z.number().min(0).max(5).optional().describe('Seconds, video and audio.'),
+        fade_out: z.number().min(0).max(5).optional().describe('Seconds, video and audio.'),
       },
     },
     async (a) => {

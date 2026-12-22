@@ -27,7 +27,7 @@ export const PunchlineReaction: React.FC<{ at: number }> = ({ at }) => {
 
       {/* Transparent sticker/green-screen overlay (webm VP9 alpha from prepare_meme chroma_key) */}
       <Sequence from={at + 10} durationInFrames={Math.round(3 * fps)}>
-        <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'flex-end', padding: 60 }}>
+        <AbsoluteFill style={{ justifyContent: 'flex-start', alignItems: 'flex-end', padding: '8%' }}>
           <OffthreadVideo src={staticFile('memes/tbc-alpha.webm')} transparent style={{ width: '45%' }} />
         </AbsoluteFill>
       </Sequence>
@@ -47,12 +47,12 @@ Copy the file into the composition's assets with `dest_dir`. Add it as a timed `
 
 ## Plain ffmpeg
 
-Overlay a transparent meme in the bottom-right from t=5s to t=8s, mix its audio and duck the main audio:
+Overlay a transparent meme in the top-right from t=5s to t=8s, mix its audio and duck the main audio:
 
 ```bash
 ffmpeg -i main.mp4 -c:v libvpx-vp9 -i meme.webm -filter_complex "
   [1:v]scale=iw*0.45:-1,setpts=PTS-STARTPTS+5/TB[m];
-  [0:v][m]overlay=x=W-w-60:y=H-h-60:enable='between(t,5,8)':eof_action=pass[v];
+  [0:v][m]overlay=x=W-w-W*0.08:y=H*0.08:enable='between(t,5,8)':eof_action=pass[v];
   [1:a]adelay=5000|5000,volume=0.9[ma];
   [0:a]volume='if(between(t,5,8),0.3,1)':eval=frame[da];
   [da][ma]amix=inputs=2:duration=first:normalize=0[a]" \

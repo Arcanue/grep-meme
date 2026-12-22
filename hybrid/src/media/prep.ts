@@ -166,11 +166,11 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       if (d) {
         keyColor = d.color;
         notes.push(`auto-detected ${d.kind} screen (${d.color})`);
-      } else notes.push('chromaKey=auto: no green/blue background detected — left unkeyed');
+      } else notes.push('chroma_key=auto: no green/blue background detected — left unkeyed');
     } else if (k === 'green') keyColor = '0x00B140';
     else if (k === 'blue') keyColor = '0x0047BB';
     else if (/^#?[0-9a-f]{6}$/i.test(k)) keyColor = '0x' + k.replace('#', '').toUpperCase();
-    else throw new Error(`chromaKey must be auto|green|blue|#RRGGBB, got "${o.chromaKey}"`);
+    else throw new Error(`chroma_key must be auto|green|blue|#RRGGBB, got "${o.chromaKey}"`);
   }
   const alpha = !!keyColor || (src.hasAlpha && fmt !== 'mp4' && fmt !== 'jpg');
   if (keyColor && fmt === 'jpg') {

@@ -16,8 +16,9 @@ Read the script, transcript or timeline and list candidate beats before searchin
 - **Contrast beats** — expectation vs. reality, "confident → wrong".
 - **Silence beats** — a pause where nothing happens (crickets, awkward stare).
 
-Budget: about **one meme per 20–30 s** of content, never two back to back. In a 60 s
-short, two or three maximum. In serious or brand content, prefer subtle SFX over clips.
+Budget by style: shorts and reels take a meme every 3–8 s if the style is chaotic, otherwise 1–2 per
+short. Long-form takes one per 30–90 s. Never put two back to back. In serious or brand content,
+prefer subtle SFX over clips.
 
 ## 2. Find the asset
 
@@ -29,7 +30,8 @@ similar_clips { id: "pack:starter/crickets" }
 ```
 
 - Query with a **quote, moment or vibe in 2–6 words**. Hinglish works ("arre bhai", "jugaad").
-- Use `semantic_search` to describe a *situation*; `search_clips` for quotes and names.
+- Start with `search_clips`: it matches words and meaning. Switch to `semantic_search` when it latches
+  onto a literal word in a *situation* you described.
 - Filters: `kinds` (clip/gif/sticker/sfx/image), `length` (short <5 s, medium 5–15 s, long),
   `language: "hi"`, `region: "IN"`, `transparent: true` for overlays, `has_audio`.
 - **Always `preview_clip` before using** a visual asset: you get a contact sheet
@@ -66,7 +68,8 @@ Check the result with `preview_clip { path }`. If green fringes remain, raise `s
 **Timing**
 - Cut the meme in **on the beat right after the line** (0–4 frames late feels natural; early kills it).
 - Hold reaction clips 0.8–2.5 s; stickers 1–2 s; text cards ≥ 1 s per 3 words.
-- Let SFX hit on the visual impact frame (the cut, the zoom peak, the text pop).
+- Start SFX 1–2 frames *before* the visual they accent (the cut, the zoom peak, the text pop).
+  Audio arriving slightly early reads as in sync.
 - After a meme, return to content with a hard cut or quick whoosh, not a slow fade.
 
 **Framing**
@@ -101,7 +104,8 @@ export const MemeBeat: React.FC<{ at: number }> = ({ at }) => {
           <OffthreadVideo src={staticFile('memes/bruh-sticker.webm')} transparent muted style={{ width: '35%' }} />
         </AbsoluteFill>
       </Sequence>
-      <Sequence from={from}>
+      {/* SFX starts 2 frames before the cut it accents */}
+      <Sequence from={from - 2}>
         <Audio src={staticFile('memes/ba-dum-tss.mp3')} volume={0.9} />
       </Sequence>
     </>

@@ -13,8 +13,8 @@ import { KINDS, SOURCES, type MemeResult } from './types.ts';
 import { log } from './util.ts';
 
 const INSTRUCTIONS = `grep-meme finds memes for video edits: reaction clips with audio, GIFs, transparent stickers, meme sound effects and image templates — including a curated Indian meme index (Hindi films/TV, Hinglish), plus global and anime memes.
-Workflow: search_memes (short 2-6 word query: a quote, a moment or a vibe like "awkward silence", "kuch toh gadbad hai", "bruh") → optionally preview_meme to look at candidates → fetch_meme with dest_dir set to the project's asset folder (e.g. Remotion "public/memes") → prepare_meme to key out green screens, crop to 9:16, normalise loudness, trim.
-Prefer index results (they include the quote, mood and usage notes). Respect attribution fields. Use memes sparingly — one well-timed meme beats five random ones.`;
+Workflow: search_memes (short 2-6 word query: a quote, a moment or a vibe like "awkward silence", "kuch toh gadbad hai", "bruh") → fetch_meme with dest_dir set to the project's asset folder (e.g. Remotion "public/memes") → preview_meme {path} on the downloaded file to check it is the right clip → prepare_meme to key out green screens, crop to 9:16, normalise loudness, trim.
+Prefer index results (they include the quote, mood and usage notes). They describe the intended meme; unless the entry pins a URL, the video is picked by a YouTube search at fetch time and can be the wrong one. Respect attribution fields. Use memes sparingly — one well-timed meme beats five random ones.`;
 
 function summarize(r: MemeResult, verbose = false) {
   const formats = [...new Set(r.media.map((m) => m.format))];
@@ -54,7 +54,7 @@ export function createServer(): McpServer {
   const filters = {
     kinds: kindsSchema,
     language: z.string().optional().describe('ISO 639-1 language of the meme, e.g. "hi" for Hindi/Hinglish, "en", "ta", "te".'),
-    region: z.string().optional().describe('ISO country code to bias results, e.g. "IN", "US". Index entries tagged GLOBAL always match.'),
+    region: z.string().optional().describe('ISO country code, e.g. "IN", "US". Drops index entries tagged with another country (GLOBAL ones always match) and sets the locale for live sources. If omitted, KLIPY uses GREP_MEME_REGION (default India), so pass it for other audiences, or "GLOBAL" for no country.'),
     sources: z.array(z.enum(SOURCES)).optional().describe('Restrict to specific sources (see list_sources).'),
     limit: z.number().int().min(1).max(50).default(12),
     safe: z.boolean().optional().describe('Filter NSFW content (default true).'),
@@ -65,7 +65,7 @@ export function createServer(): McpServer {
     {
       title: 'Search memes',
       description:
-        'Search reaction clips, GIFs, stickers, meme sounds and meme templates across the curated community index (semantic + keyword) and live sources (KLIPY, YouTube, Myinstants, Freesound, Imgflip, GIPHY/Tenor if configured). Query with a quote, a moment or a vibe in 2-6 words ("shocked reaction", "ye kya ho raha hai", "sad violin", "suspicious detective"). Returns ids for fetch_meme / preview_meme.',
+        'Search reaction clips, GIFs, stickers, meme sounds and meme templates across the curated community index (semantic + keyword) and live sources (KLIPY, YouTube, Myinstants, Freesound, Imgflip, GIPHY/Tenor if configured). Query with a quote, a moment or a vibe in 2-6 words ("shocked reaction", "ye kya ho raha hai", "sad violin", "suspicious detective"). Returns ids for fetch_meme / preview_meme. Index results marked match:"loose" are weak guesses.',
       inputSchema: {
         query: z.string().min(1).describe('A quote, moment, character or vibe. Hinglish is fine.'),
         ...filters,
@@ -81,7 +81,7 @@ export function createServer(): McpServer {
           searched: out.searched,
           ...(out.errors.length ? { source_errors: out.errors } : {}),
           results: out.results.map((r) => summarize(r)),
-          tip: out.results.length ? 'fetch_meme {id, dest_dir} to download; preview_meme {id} to look first.' : 'Nothing found — try a shorter query, other words for the same moment, or drop filters.',
+          tip: out.results.length ? 'fetch_meme {id, dest_dir} to download, then preview_meme {path} to check it is the right clip.' : 'Nothing found — try a shorter query, other words for the same moment, or drop filters.',
         });
       } catch (e) {
         return fail(e);
@@ -93,7 +93,7 @@ export function createServer(): McpServer {
     'trending_memes',
     {
       title: 'Trending memes',
-      description: 'Currently trending GIFs/stickers/clips/sounds/templates from live sources (region-aware: Myinstants India, KLIPY locale), plus a random sample from the curated index.',
+      description: 'Currently trending GIFs/stickers/clips/sounds/templates from live sources (region-aware: Myinstants India, KLIPY locale), plus a random sample from the curated index. Without region it uses GREP_MEME_REGION (default India).',
       inputSchema: filters,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -125,8 +125,11 @@ export function createServer(): McpServer {
     'preview_meme',
     {
       title: 'Preview meme',
-      description: 'Look at a meme before using it: returns an image (a 4-frame contact sheet for video, or the thumbnail). Pass an id from search, or a local file path (e.g. after fetch/prepare) to check framing and transparency.',
-      inputSchema: { id: z.string().optional(), path: z.string().optional() },
+      description: 'Look at a meme. Pass path (a local file from fetch_meme or prepare_meme) for a 4-frame contact sheet that shows the content and framing; the caption says whether it is transparent. Pass id to look before downloading: items with a direct mp4 also get a contact sheet, but index and YouTube items only show the video thumbnail, which cannot confirm the moment, watermarks or aspect ratio. Sounds have no preview; go by title and duration.',
+      inputSchema: {
+        id: z.string().optional().describe('Meme id from search. Pass this or path.'),
+        path: z.string().optional().describe('Local file path. Used if both are given.'),
+      },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async ({ id, path }) => {
@@ -145,7 +148,7 @@ export function createServer(): McpServer {
     {
       title: 'Download meme',
       description:
-        'Download a meme to disk (cached in ~/.grep-meme). Index/YouTube items are fetched with yt-dlp and trimmed precisely; API items are downloaded directly. Defaults: clip/gif → H.264/AAC mp4 that plays in any player (other codecs are re-encoded), plus an audio-only mp3 next to it (audio_path); sticker → webm with alpha, sfx → mp3, image → original. Set dest_dir to the project asset folder (e.g. "public/memes" for Remotion) to copy it there. Returns path (+ audioPath), duration, size, audio/alpha flags and attribution.',
+        'Download a meme to disk (cached in ~/.grep-meme). Index/YouTube items are fetched with yt-dlp and trimmed precisely; API items are downloaded directly. Defaults: clip/gif → H.264/AAC mp4 that plays in any player (other codecs are re-encoded), plus an audio-only mp3 next to it (audioPath); sticker → webm with alpha, sfx → mp3, image → original. Set dest_dir to the project asset folder (e.g. "public/memes" for Remotion) to copy it there. Returns path, duration, size, audio/alpha flags and attribution.',
       inputSchema: {
         id: z.string().optional().describe('Meme id from search_memes / trending_memes.'),
         url: z.string().optional().describe('Alternatively any URL: direct media file, or a page yt-dlp supports (YouTube/Shorts, Instagram reel, X, Reddit, TikTok…).'),
@@ -177,7 +180,7 @@ export function createServer(): McpServer {
         'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto"), remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
       inputSchema: {
         input: z.string().describe('Path to a local file (e.g. the path returned by fetch_meme).'),
-        output: z.string().optional().describe('Output path. Default: next to the input with a suffix.'),
+        output: z.string().optional().describe('Output path. Default: next to the input with a suffix, or in the grep-meme cache if the input is a cached file.'),
         format: z.enum(ALL_FORMATS).optional(),
         start: z.number().min(0).optional(),
         end: z.number().positive().optional(),
@@ -192,7 +195,7 @@ export function createServer(): McpServer {
         fps: z.number().optional(),
         speed: z.number().min(0.25).max(4).optional(),
         loudnorm: z.boolean().optional().describe('Normalise to -16 LUFS so the meme sits well in a mix.'),
-        volume_db: z.number().min(-40).max(20).optional(),
+        volume_db: z.number().min(-40).max(20).optional().describe('Gain in dB, e.g. -6. Applied before loudnorm, which mostly cancels it, so use one or the other.'),
         mute: z.boolean().optional(),
         fade_in: z.number().min(0).max(5).optional(),
         fade_out: z.number().min(0).max(5).optional(),
@@ -261,7 +264,7 @@ export function createServer(): McpServer {
     {
       title: 'Add meme to index',
       description:
-        'Save a meme recipe to the community index format (YAML). Default: your personal index (instantly searchable). With repo_dir pointing at a grep-meme git clone it writes into index/ for a pull request. Provide a YouTube search query (preferred, self-healing) and/or a pinned URL with start/end seconds. verify:true checks the source resolves.',
+        'Save a meme recipe to the community index format (YAML). Default: your personal index (instantly searchable). With repo_dir pointing at a grep-meme git clone it writes into index/ for a pull request. Provide a YouTube search query (preferred, self-healing) and/or a pinned URL with start/end seconds. verify:true reports which video the source resolves to; ok:true means something was found, not that it is the right meme, so check the title in detail. Existing ids are not overwritten.',
       inputSchema: {
         title: z.string(),
         kind: z.enum(KINDS),
@@ -279,6 +282,7 @@ export function createServer(): McpServer {
         end: z.number().optional(),
         max_duration: z.number().optional(),
         green_screen: z.boolean().optional(),
+        nsfw: z.boolean().optional().describe('Mark as NSFW, which hides it from search unless safe is false.'),
         id: z.string().optional(),
         repo_dir: z.string().optional(),
         verify: z.boolean().optional(),
@@ -302,6 +306,7 @@ export function createServer(): McpServer {
             origin: a.origin,
             source: { search: a.search, url: a.url, start: a.start, end: a.end, max_duration: a.max_duration, green_screen: a.green_screen ?? false },
             added_by: a.added_by,
+            nsfw: a.nsfw,
           },
           { repoDir: a.repo_dir, verify: a.verify },
         );
