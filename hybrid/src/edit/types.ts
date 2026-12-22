@@ -30,9 +30,13 @@ export interface Line {
 }
 
 export interface VideoMap {
-  /** Absolute path of the video, when there is one. */
+  /** Absolute path of the video, or of the voice-over when that is all there is so far. */
   source?: string;
   hasAudio: boolean;
+  /** One channel of sound, as most voice recordings have. */
+  mono?: boolean;
+  /** False while the film has no picture yet. */
+  hasVideo?: boolean;
   canvas: Canvas;
   lines: Line[];
   pauses: [number, number][];
@@ -42,9 +46,13 @@ export interface VideoMap {
   /** Integrated loudness of the video's own audio. */
   lufs?: number;
   language?: string;
-  /** Where the lines came from. `script` timings are estimates; `speech` means timed speech without words. */
-  transcript: 'file' | 'whisper' | 'script' | 'speech' | 'none';
+  /** Where the lines came from. `script` timings are estimates; `speech` means timed speech without
+   *  words; `scenes` are what is on screen, with nobody talking. */
+  transcript: 'file' | 'whisper' | 'script' | 'scenes' | 'speech' | 'none';
 }
+
+/** The video file, if there is a picture to draw on. */
+export const footageOf = (v: VideoMap): string | undefined => (v.hasVideo === false ? undefined : v.source);
 
 export interface Candidate {
   /** A, B, C… */

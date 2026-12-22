@@ -21,8 +21,8 @@ import { log } from './util.ts';
 
 const INSTRUCTIONS = `grep-meme puts memes into videos: reaction clips with sound, stickers, GIFs, meme sounds and punch-ins, from any country or language.
 
-Adding memes to a video: work from the video, not from a search box. One folder (dir) holds the plan and the clips; every tool below reads and updates it.
-1. read_video {dir, video}: numbered lines with times, the quiet after each, and frames. For a video that isn't recorded yet, pass script.
+Adding memes to a video, whether it is finished or you are still making it: work from the video, not from a search box. One folder (dir) holds the plan and the clips; every tool below reads and updates it.
+1. read_video {dir, ...what exists so far}: a script, a voice-over, the scene times of a film made in code, or a render. Returns numbered lines with times. Call it again as the film takes shape; beats stay with their lines.
 2. You write the jokes: choose the few lines that deserve a reaction, and why it's funny.
 3. cast_memes {dir, beats}: all beats in one call. Returns candidates for each, with a picture.
 4. pick_memes {dir, picks}: downloads, trims, sizes and level-matches them, and shows the real frames. Confirm the right ones and reject the wrong ones.
@@ -354,18 +354,19 @@ function registerEditTools(server: McpServer): void {
     {
       title: 'Read a video',
       description:
-        'Step 1 of adding memes to a video. Returns the video as numbered lines (time, words, quiet after each line), plus cuts, loud moments, loudness, a filmstrip and how many memes it can carry. Starts the plan in dir. Uses your transcript if given; otherwise transcribes on this machine in any language (the first run downloads a model of about 80 MB). For a video that does not exist yet, pass script to plan with estimated timings, then run again on the recording. Running it again keeps the beats already written.',
+        'Step 1 of adding memes to a video. Returns the video as numbered lines (time, words, quiet after each line), plus cuts, loud moments, loudness, a filmstrip and how many memes it can carry. Starts the plan in dir. Uses your transcript if given; otherwise transcribes on this machine in any language (the first run downloads a model of about 80 MB). The film does not have to exist: pass what there is, a script (estimated times, enough to cast and pick), a voice-over as video, or scenes. Run it again whenever there is more; beats already written find their lines again.',
       inputSchema: {
         dir: dirSchema,
-        video: z.string().optional().describe('Path of the video. For a Remotion or HyperFrames project, a draft render.'),
+        video: z.string().optional().describe('Path of the video, or of the voice-over audio while there is no picture. For a Remotion or HyperFrames project with something to show, a draft render without memes in it.'),
         transcript: z.string().optional().describe('Path of an SRT, VTT, timed JSON (Whisper, ElevenLabs, Remotion captions) or plain text file. More reliable than transcribing, above all for names and mixed languages.'),
         script: z.string().optional().describe('The script itself, when nothing is recorded yet.'),
+        scenes: z.array(z.object({ text: z.string().min(1).describe('What is on screen, e.g. "DEPLOY button gets pressed".'), start: z.number().min(0), end: z.number().positive() })).optional().describe('For a film made in code with nobody talking: its scenes, in seconds. They become the lines that beats attach to. Together with a voice-over they only mark the cuts.'),
         transcribe: z.boolean().optional().describe('false skips speech recognition. true also transcribes videos over 20 minutes.'),
         language: z.string().optional().describe('ISO 639-1 language of the video, e.g. "en", "es", "hi". Detected if omitted.'),
         region: z.string().optional().describe('ISO country of the audience, e.g. "BR", only if the video targets one. Hides memes tagged with other countries.'),
         style: z.enum(STYLES).optional().describe('How often memes appear. dry: rare. balanced (default): one or two in a short, one every 30-90 s in a long video. chaotic: every few seconds.'),
         purpose: z.enum(['personal', 'commercial']).optional().describe('commercial (ads, sponsored or brand videos) offers only memes that are cleared for it. Default personal.'),
-        canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().positive(), duration: z.number().positive() }).partial().optional().describe('Size, fps and length of the final video, when there is no video file to read them from.'),
+        canvas: z.object({ width: z.number().int().positive(), height: z.number().int().positive(), fps: z.number().positive(), duration: z.number().positive() }).partial().optional().describe('Size, fps and length of the film, while there is no picture to read them from. Remembered for the next call.'),
       },
       annotations: { openWorldHint: false },
     },

@@ -203,3 +203,38 @@ test('a green-screen cutaway waits for its subject and plays over a freeze of th
   assert.ok(is(await pixel(file, 0.7, '60:200:150:420'), 'red'), 'the subject');
   assert.ok(is(await pixel(file, 0.7, '60:200:10:20'), 'blue'), 'the frame of the video behind it');
 });
+
+test('a film that is still being made: script, then voice-over, then placed', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'making', 'public', 'memes');
+  const first = await readVideo({ dir: d, script: 'It broke. We shipped on Friday. It broke.', canvas: { width: 360, height: 640, fps: 30 } });
+  assert.equal(first.plan.video.transcript, 'script');
+  await castBeats({ dir: d, beats: [{ id: 'walk', role: 'cutaway', after_line: 3, moment: 'they walk in', hold: 1 }, { id: 'hit', role: 'zoom', on_line: 2, on_word: 'shipped', moment: 'punch in' }] });
+  const r = await pickMemes({ dir: d, picks: [{ beat: 'walk', file: join(root, 'template.mp4') }] });
+  assert.match(r.outcomes[0]!.detail, /dark background/, 'no picture to freeze yet');
+  await pickMemes({ dir: d, confirm: ['walk'] });
+  assert.match(describePlacement(await placeMemes({ dir: d, exports: ['remotion'] })), /estimates from a script/);
+
+  // The recording drops the first line, so everything is numbered differently.
+  const voice = join(root, 'voice.wav');
+  await ff('-i', video, '-vn', voice);
+  const { plan, notes, image } = await readVideo({ dir: d, video: voice, transcript: srt });
+  assert.equal(image, undefined);
+  assert.deepEqual([plan.video.canvas.width, plan.video.canvas.height, plan.video.hasVideo], [360, 640, false], 'keeps the size of the film');
+  assert.deepEqual(plan.beats.map((b) => b.afterLine ?? b.onLine), [2, 1], notes.join(' '));
+  const placed = await placeMemes({ dir: d, exports: ['remotion'] });
+  assert.deepEqual(placed.timeline.issues.filter((i) => i.level === 'error'), []);
+  assert.ok(Math.abs(placed.timeline.items.find((i) => i.beat === 'walk')!.srcAt - (4 + 2 / 30)) < 0.05);
+  await assert.rejects(placeMemes({ dir: d, render: 'draft' }), /no picture to render onto/);
+});
+
+test('a silent film needs only its scenes, or its length', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'silent', 'public', 'memes');
+  const { plan } = await readVideo({ dir: d, scenes: [{ text: 'Button', start: 2, end: 5 }, { text: 'Title', start: 0, end: 2 }], canvas: { width: 360, height: 640, fps: 30 } });
+  assert.deepEqual([plan.video.lines.map((l) => l.text), plan.video.canvas.duration], [['Title', 'Button'], 5]);
+  await assert.rejects(readVideo({ dir: d, scenes: [{ text: 'a', start: 0, end: 3 }, { text: 'b', start: 2, end: 5 }] }), /overlaps/);
+  await assert.rejects(readVideo({ dir: join(root, 'none') }), /Pass what exists so far/);
+  const bare = join(root, 'bare', 'public', 'memes');
+  await readVideo({ dir: bare, canvas: { duration: 12 } });
+  await castBeats({ dir: bare, beats: [{ role: 'zoom', at: 4, moment: 'the logo' }] });
+  assert.equal((await placeMemes({ dir: bare, exports: ['remotion'] })).written.length, 2);
+});

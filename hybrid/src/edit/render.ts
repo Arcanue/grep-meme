@@ -7,7 +7,7 @@ import { inputArgs, probe } from '../media/probe.ts';
 import { DUCK_RAMP_SECONDS } from './rules.ts';
 import { cellFor, sheet, type Cell } from './sheet.ts';
 import { loudness } from './audio.ts';
-import type { Item, Timeline, VideoMap } from './types.ts';
+import { footageOf, type Item, type Timeline, type VideoMap } from './types.ts';
 
 const n = (x: number) => String(Math.round(x * 1000) / 1000);
 
@@ -104,6 +104,7 @@ export function defaultRenderPath(source: string, draft: boolean): string {
 /** Render the finished edit. Writes a new file; the original video is never touched. */
 export async function renderTimeline(dir: string, t: Timeline, video: VideoMap, o: { draft: boolean; output?: string }): Promise<Rendered> {
   const { ffmpeg } = requireFfmpeg();
+  if (video.source && !footageOf(video)) throw new Error('There is no picture to render onto yet, only sound. Use export and render the film with its own tool, then check it with review_file.');
   if (!video.source || !existsSync(video.source)) throw new Error('Nothing to render onto: the plan has no video file (or it moved). Run read_video with the video again.');
   const out = resolve(o.output ?? defaultRenderPath(video.source, o.draft));
   if (out === resolve(video.source)) throw new Error('The output would overwrite the original video. Choose another path.');

@@ -1,7 +1,7 @@
-import { resolve, sep } from 'node:path';
+import { basename, resolve, sep } from 'node:path';
 import { DUCK_RAMP_SECONDS } from './rules.ts';
 import { clock } from './transcript.ts';
-import type { Item, Timeline, VideoMap } from './types.ts';
+import { footageOf, type Item, type Timeline, type VideoMap } from './types.ts';
 
 export const EXPORTS = ['remotion', 'hyperframes', 'cues'] as const;
 export type ExportName = (typeof EXPORTS)[number];
@@ -23,7 +23,9 @@ const pct = (n: number) => Math.round(n * 1e4) / 100;
  * A Remotion component that wraps the finished composition. Inserts pause the wrapped video, so its own
  * timing code doesn't have to change.
  */
-export function remotion(t: Timeline, dir: string): string {
+export function remotion(t: Timeline, dir: string, video?: VideoMap): string {
+  // Remotion plays a mono recording 3 dB quieter than other players do, so the memes come down with it.
+  const level = (i: Item) => gain(i.gainDb - (video?.mono ? 3 : 0));
   const base = pathAfter(dir, 'public');
   if (base === undefined) throw new Error('Remotion can only load files from its public folder. Use a plan folder such as <project>/public/memes.');
   const f = (s: number) => Math.round(s * t.canvas.fps);
@@ -41,8 +43,8 @@ export function remotion(t: Timeline, dir: string): string {
   }
   const rows = t.items.map((i) => {
     const seq = (body: string) => `      <Sequence name={${JSON.stringify(`meme: ${i.beat}`)}} from={${f(i.at)}} durationInFrames={${Math.max(1, f(i.hold))}}>\n        ${body}\n      </Sequence>`;
-    const vol = i.hasAudio ? ` volume={${gain(i.gainDb)}}` : ' muted';
-    if (i.role === 'sound') return seq(`<Audio src={staticFile(${src(i)})} volume={${gain(i.gainDb)}} />`);
+    const vol = i.hasAudio ? ` volume={${level(i)}}` : ' muted';
+    if (i.role === 'sound') return seq(`<Audio src={staticFile(${src(i)})} volume={${level(i)}} />`);
     if (i.role === 'cutaway') return seq(`<AbsoluteFill><OffthreadVideo src={staticFile(${src(i)})}${vol} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></AbsoluteFill>`);
     if (i.role === 'overlay') {
       const b = i.box!;
@@ -137,16 +139,27 @@ export function hyperframes(t: Timeline, dir: string, video: VideoMap): string {
   if (inserts.length) {
     out.push('<!-- The video pauses for some memes. Everything in the composition moves later from these points (original time, seconds added): -->');
     for (const i of inserts) out.push(`<!--   from ${sec(i.srcAt)}s: +${sec(i.hold)}s (${i.beat}) -->`);
-    if (video.source) {
-      out.push('<!-- If the composition is one footage clip, replace it with these pieces: -->');
+    const moved = (at: number) => at + inserts.filter((i) => i.srcAt <= at + 0.05).reduce((sum, i) => sum + i.hold, 0);
+    const later = video.lines.filter((l) => moved(l.start) > l.start).slice(0, 60);
+    if (later.length) out.push(`<!-- New start times of ${video.transcript === 'scenes' ? 'scenes' : 'lines'}: ${later.map((l) => `${l.n} at ${edge(moved(l.start))}s`).join(', ')} -->`);
+    // The same cuts for whatever the film is made of: one piece of footage, or scenes with a voice-over.
+    const split = (tag: (k: number, time: string, duck: string) => string) => {
       let from = 0;
       let shift = 0;
       for (const [k, i] of [...inserts, undefined].entries()) {
         const end = i ? i.srcAt : t.canvas.duration;
-        if (end - from > 0.02) out.push(`<!-- <video id="footage-${k + 1}" class="clip" data-start="${edge(from + shift)}" data-duration="${edge(end - from)}" data-media-start="${into(from)}" data-track-index="0" playsinline ${video.hasAudio ? `data-has-audio="true"${duckLane(from + shift, end + shift)}` : 'muted'} src="assets/YOUR-FOOTAGE.mp4"></video> -->`);
+        if (end - from > 0.02) out.push(`<!-- ${tag(k + 1, `class="clip" data-start="${edge(from + shift)}" data-duration="${edge(end - from)}" data-media-start="${into(from)}"`, video.hasAudio ? duckLane(from + shift, end + shift) : '')} -->`);
         from = end;
         if (i) shift += i.hold;
       }
+    };
+    if (footageOf(video)) {
+      out.push('<!-- If the composition is one footage clip, replace it with these pieces: -->');
+      split((k, time, duck) => `<video id="footage-${k}" ${time} data-track-index="0" playsinline ${video.hasAudio ? `data-has-audio="true"${duck}` : 'muted'} src="assets/YOUR-FOOTAGE.mp4"></video>`);
+    }
+    if (video.hasAudio) {
+      out.push('<!-- If it is made of scenes with a voice-over, replace the voice-over with these pieces, so it waits for the memes too: -->');
+      split((k, time, duck) => `<audio id="voice-${k}" ${time} data-track-index="10"${duck} src="assets/${footageOf(video) || !video.source ? 'YOUR-VOICE.mp3' : attr(basename(video.source))}"></audio>`);
     }
   }
   t.items.forEach((i, k) => {
@@ -156,7 +169,10 @@ export function hyperframes(t: Timeline, dir: string, video: VideoMap): string {
     if (i.role === 'sound') out.push(`<audio id="${id}" ${time} data-volume="${volume(i)}" src="${src(i)}"></audio>`);
     else if (i.role === 'cutaway') out.push(`<video id="${id}" ${time} playsinline ${sound} src="${src(i)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:60"></video>`);
     else if (i.role === 'overlay') out.push(`<video id="${id}" ${time} playsinline ${sound} src="${src(i)}" style="position:absolute;left:${sec(i.box!.x * 100)}%;top:${sec(i.box!.y * 100)}%;width:${sec(i.box!.w * 100)}%;height:auto;z-index:70"></video>`);
-    else out.push(`<!-- ${i.beat}: punch-in. On the composition's timeline, with a wrapper inside the footage clip: tl.set("#footage-wrap", { scale: ${i.zoom} }, ${edge(i.at)}).set("#footage-wrap", { scale: 1 }, ${edge(i.at + i.hold)}); -->`);
+    else {
+      const wrap = '#film-wrap';
+      out.push(`<!-- ${i.beat}: punch-in. On the composition's timeline, with a wrapper around the film's scenes or inside its footage clip: tl.set("${wrap}", { scale: ${i.zoom} }, ${edge(i.at)}).set("${wrap}", { scale: 1 }, ${edge(i.at + i.hold)}); -->`);
+    }
   });
   if (ducks.length) {
     out.push(`<!-- Duck the main sound while memes play over it. Add this to an audio or video clip that runs from start to end (times are clip seconds)${inserts.length ? '; the footage pieces above already have their own' : ''}:${duckLane(0, t.total)} -->`);

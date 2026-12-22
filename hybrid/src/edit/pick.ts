@@ -19,7 +19,7 @@ import { loadPlan, savePlan } from './plan.ts';
 import { HOLD, OVERLAY_SIZE } from './rules.ts';
 import { cellFor, sheet, type Cell } from './sheet.ts';
 import { r3 } from './transcript.ts';
-import type { Asset, Beat, Canvas, MemePlan, Position } from './types.ts';
+import { footageOf, type Asset, type Beat, type Canvas, type MemePlan, type Position } from './types.ts';
 
 export interface PickInput {
   beat: string;
@@ -143,9 +143,9 @@ async function prepareAsset(dir: string, beat: Beat, pick: PickInput, meme: Meme
   try {
     done = await prepareMeme(prep);
     if (temp) {
-      const { source, canvas: c, transcript } = plan.video;
+      const { canvas: c } = plan.video;
       const at = anchorOf(beat, plan.video)?.t ?? 0;
-      await overBackdrop({ keyed: done.path, output, canvas, fill: (pick.fit ?? fitFor(src, canvas)) === 'cover', video: transcript === 'script' ? undefined : source, at: Math.min(at, c.duration - 0.1) });
+      await overBackdrop({ keyed: done.path, output, canvas, fill: (pick.fit ?? fitFor(src, canvas)) === 'cover', video: footageOf(plan.video), at: Math.min(at, c.duration - 0.1) });
       done = { path: output, info: await probe(output) };
     }
   } finally {
@@ -179,7 +179,7 @@ async function prepareAsset(dir: string, beat: Beat, pick: PickInput, meme: Meme
     ...(heard ? { heard } : {}),
     ...(meme?.attribution ? { attribution: meme.attribution } : {}),
     ...(meme?.license ? { license: meme.license } : {}),
-    ...(standIn || blank ? { note: blank ? 'most of this window has no picture: pass start and end' : 'green screen removed, over a freeze of the video' } : {}),
+    ...(standIn || blank ? { note: blank ? 'most of this window has no picture: pass start and end' : footageOf(plan.video) ? 'green screen removed, over a freeze of the video' : 'green screen removed, over a dark background; pick it again once a draft render exists to put it over the film' } : {}),
     rights: meme ? rightsLabel(meme) : pick.file ? 'user-supplied' : 'third-party',
     confirmed: false,
   };

@@ -7,7 +7,7 @@ import { HOP, decodeMono, envelope, islands, loudMoments, loudness, pausesBetwee
 import { loadPlan, planPath, savePlan } from './plan.ts';
 import { budget } from './rules.ts';
 import { cellFor, sheet, type Cell } from './sheet.ts';
-import { clock, estimate, r3, readTranscript, toLines, type Chunk } from './transcript.ts';
+import { clock, estimate, follow, r3, readTranscript, spread, toLines, type Chunk } from './transcript.ts';
 import type { Canvas, Line, MemePlan, Style, VideoMap } from './types.ts';
 
 export interface ReadOptions {
@@ -15,6 +15,8 @@ export interface ReadOptions {
   video?: string;
   transcript?: string;
   script?: string;
+  /** What is on screen when, for a film made in code with nobody talking. */
+  scenes?: { text: string; start: number; end: number }[];
   /** Run offline speech recognition when there is no transcript (default true). */
   transcribe?: boolean;
   language?: string;
@@ -43,17 +45,25 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
   const source = o.video ? resolve(o.video) : undefined;
   if (source && !existsSync(source)) throw new Error(`Video not found: ${source}`);
   if (o.transcript && !existsSync(resolve(o.transcript))) throw new Error(`Transcript not found: ${resolve(o.transcript)}`);
-  if (!source && !o.transcript && !o.script) throw new Error('Pass video, or transcript / script when the video does not exist yet.');
+  const scenes = o.scenes?.length ? [...o.scenes].sort((a, b) => a.start - b.start) : undefined;
+  const wrong = scenes?.find((s, i) => s.end <= s.start || (i > 0 && s.start < scenes[i - 1]!.end - 0.01));
+  if (wrong) throw new Error(`Scene "${wrong.text}" ends before it starts, or overlaps the one before it.`);
+  if (!source && !o.transcript && !o.script && !scenes && !o.canvas?.duration) {
+    throw new Error('Pass what exists so far: video (a render or the voice-over), transcript, scenes, script, or at least canvas.duration.');
+  }
+  const old = existsSync(planPath(o.dir)) ? loadPlan(o.dir) : undefined;
 
   const info = source ? await probe(source) : undefined;
   const given = o.transcript ? readTranscript(resolve(o.transcript)) : o.script ? { chunks: estimate(o.script), timed: false } : undefined;
   if (given && !given.chunks.length) throw new Error('The script or transcript has no text in it.');
 
-  const spoken = given?.chunks.at(-1)?.end ?? 0;
+  const spoken = Math.max(given?.chunks.at(-1)?.end ?? 0, scenes?.at(-1)?.end ?? 0);
+  // A voice-over has no size, so keep the one the plan already has.
+  const before = old?.video.canvas;
   const canvas: Canvas = {
-    width: o.canvas?.width ?? info?.width ?? 1920,
-    height: o.canvas?.height ?? info?.height ?? 1080,
-    fps: o.canvas?.fps ?? info?.fps ?? 30,
+    width: o.canvas?.width ?? info?.width ?? before?.width ?? 1920,
+    height: o.canvas?.height ?? info?.height ?? before?.height ?? 1080,
+    fps: o.canvas?.fps ?? info?.fps ?? before?.fps ?? 30,
     duration: r3(o.canvas?.duration ?? info?.duration ?? spoken),
   };
 
@@ -92,17 +102,24 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
     }
   }
 
+  if (scenes && !chunks.length) {
+    chunks = scenes;
+    transcript = 'scenes';
+  } else if (scenes) cuts = [...new Set([...cuts, ...scenes.slice(1).map((s) => r3(s.start))])].sort((a, b) => a - b);
+
   let lines: Line[];
-  if (chunks.length) lines = toLines(chunks, transcript === 'script' ? [] : pauses, canvas.duration);
+  if (transcript === 'scenes') lines = chunks.map((c, i) => ({ n: i + 1, start: r3(c.start), end: r3(c.end), text: c.text, gap: r3(Math.max(0, (chunks[i + 1]?.start ?? canvas.duration) - c.end)) }));
+  else if (chunks.length) lines = toLines(chunks, transcript === 'script' ? [] : pauses, canvas.duration);
   else {
     lines = sound.map(([a, b], i) => ({ n: i + 1, start: r3(a), end: r3(b), text: '', gap: r3((sound[i + 1]?.[0] ?? canvas.duration) - b) }));
     if (lines.length) transcript = 'speech';
   }
-  if (transcript === 'script') notes.push('Timings are estimates from the script (about 2.6 words per second). Run read_video again on the recorded video before placing anything.');
+  // Word times are as rough as the rest of a script's timing, but they let a beat ask for a word now and find it later.
+  if (transcript === 'script') lines = lines.map((l) => ({ ...l, words: spread(l) }));
+  if (transcript === 'script') notes.push('Timings are estimates from the script (about 2.6 words per second). Cast and pick now. Before placing, run read_video again with the voice-over, the scene times or a draft render: beats find their lines again.');
 
-  const video: VideoMap = { ...(source ? { source } : {}), hasAudio: !!info?.hasAudio, canvas, lines, pauses, cuts, peaks, ...(lufs !== undefined ? { lufs } : {}), ...(language ? { language } : {}), transcript };
-  const old = existsSync(planPath(o.dir)) ? loadPlan(o.dir) : undefined;
-  if (old?.beats.length) notes.push(`Kept ${old.beats.length} beat(s) from the existing plan.`);
+  const video: VideoMap = { ...(source ? { source } : {}), hasAudio: !!info?.hasAudio, ...(info?.channels === 1 ? { mono: true } : {}), hasVideo: !!info?.hasVideo, canvas, lines, pauses, cuts, peaks, ...(lufs !== undefined ? { lufs } : {}), ...(language ? { language } : {}), transcript };
+  if (old?.beats.length) notes.push(`Kept ${old.beats.length} beat(s) from the existing plan.`, ...followBeats(old, video));
   const plan: MemePlan = {
     version: 1,
     video,
@@ -125,6 +142,33 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
   return { plan, image, notes, frameTimes };
 }
 
+/** Move beats to the lines they react to, wherever those are now, and say what changed. */
+function followBeats(old: MemePlan, video: VideoMap): string[] {
+  const notes: string[] = [];
+  const length = Math.max(1, old.video.lines.at(-1)?.end ?? 1);
+  for (const b of old.beats) {
+    const n = b.afterLine ?? b.onLine;
+    if (n === undefined || !b.anchorText) continue;
+    const was = (old.video.lines.find((l) => l.n === n)?.start ?? 0) / length;
+    const line = follow(b.anchorText, was, video.lines, b.afterLine !== undefined);
+    if (!line) {
+      notes.push(`${b.id}: the line it reacts to ("${b.anchorText}") is gone. Cast it again on another line, or remove it.`);
+      continue;
+    }
+    if (line.n !== n) notes.push(`${b.id}: its line is now line ${line.n} (was ${n}).`);
+    if (b.afterLine !== undefined) b.afterLine = line.n;
+    else b.onLine = line.n;
+    b.anchorText = line.text;
+  }
+  const { canvas: a } = old.video;
+  const { canvas: c } = video;
+  const refit = old.beats.filter((b) => b.role === 'cutaway' && b.asset);
+  if (refit.length && (a.width !== c.width || a.height !== c.height || a.fps !== c.fps)) {
+    notes.push(`The film is now ${c.width}x${c.height} at ${c.fps} fps, so these clips no longer fit; pick them again: ${refit.map((b) => b.id).join(', ')}.`);
+  }
+  return notes;
+}
+
 const MAX_LINES = 300;
 
 /** The map as text: one row per line, so the agent can anchor a beat by line number. */
@@ -133,10 +177,10 @@ export function describeVideo(plan: MemePlan, extra: { notes: string[]; frameTim
   const c = v.canvas;
   const b = budget(c.duration, plan.style);
   const out = [
-    `${v.source ?? 'No video yet'} · ${c.width}x${c.height} · ${c.fps} fps · ${clock(c.duration)}${v.lufs !== undefined ? ` · ${v.lufs} LUFS` : ''}${v.language ? ` · language ${v.language}` : ''}`,
+    `${v.source ?? 'No video yet'}${v.source && v.hasVideo === false ? ' (sound only)' : ''} · ${c.width}x${c.height} · ${c.fps} fps · ${clock(c.duration)}${v.lufs !== undefined ? ` · ${v.lufs} LUFS` : ''}${v.language ? ` · language ${v.language}` : ''}`,
     `Style ${plan.style}: ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} meme moment(s) for this length. Purpose: ${plan.purpose}.`,
     '',
-    'Lines (number, time, text, quiet after it):',
+    v.transcript === 'scenes' ? 'Scenes, used as lines (number, time, what is on screen):' : 'Lines (number, time, text, quiet after it):',
   ];
   const near = (t: number, l: Line) => t >= l.start - 0.1 && t <= l.end + 0.1;
   for (const l of v.lines.slice(0, MAX_LINES)) {

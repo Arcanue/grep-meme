@@ -10,7 +10,7 @@ process.env.GREP_MEME_QUIET = '1';
 process.env.GREP_MEME_PACKS_OFFLINE = '1';
 delete process.env.GREP_MEME_PACKS_MIN_RIGHTS;
 
-const { parseTranscript, toLines, wordTime, estimate } = await import('../src/edit/transcript.ts');
+const { parseTranscript, toLines, wordTime, estimate, follow } = await import('../src/edit/transcript.ts');
 const { windowEnd } = await import('../src/edit/asr.ts');
 const { HOP, bestWindow, islands, onsetOf, pausesBetween } = await import('../src/edit/audio.ts');
 const { budget, overlayBox } = await import('../src/edit/rules.ts');
@@ -172,6 +172,7 @@ test('mistakes are errors', () => {
   assert.match(errors(plan([beat({ id: 'a', afterLine: 1, asset: asset({ rights: 'third-party' }) })], { purpose: 'commercial' })), /not cleared/);
   assert.equal(errors(plan([beat({ id: 'a', afterLine: 1, asset: asset({ rights: 'open-license' }) })], { purpose: 'commercial' })), '');
   assert.match(errors(plan([beat({ id: 'a', at: 8, asset: asset() }), beat({ id: 'b', at: 9, asset: asset({ id: 'pack:p/y' }) })])), /both fill the screen/);
+  assert.match(errors(plan([beat({ id: 'a', afterLine: 1, anchorText: 'Nobody had a backup.', asset: asset() })])), /is gone; line 1 is now/);
   const script = plan([beat({ id: 'z', role: 'zoom', onLine: 1 })]);
   script.video.transcript = 'script';
   assert.match(errors(script), /estimates/);
@@ -179,7 +180,7 @@ test('mistakes are errors', () => {
 
 test('judgement calls are warnings', () => {
   const warnings = (p: MemePlan) => compile(p).issues.filter((i) => i.level === 'warning').map((i) => i.message).join('|');
-  assert.match(warnings(plan([beat({ id: 'a', afterLine: 1, anchorText: 'We deployed on Monday.', asset: asset() })])), /changed since/);
+  assert.match(warnings(plan([beat({ id: 'z', role: 'zoom', onLine: 1, onWord: 'Monday' })])), /not in line 1 any more/);
   assert.match(warnings(plan([beat({ id: 'a', at: 8, asset: asset() }), beat({ id: 'b', at: 12, asset: asset() })])), /Same meme as a/);
   assert.match(warnings(plan([8, 10, 12, 14].map((at, i) => beat({ id: `z${i}`, role: 'zoom', at })))), /4 meme moments/);
   const boom = plan([beat({ id: 'z', role: 'zoom', at: 8 }), beat({ id: 's', role: 'sound', at: 8, asset: asset() })]);
@@ -201,6 +202,8 @@ test('exports carry the same frames for every editor', () => {
   assert.match(tsx, /from=\{92\} durationInFrames=\{60\}/);
   assert.match(tsx, /staticFile\("memes\/o\.webm"\)\} transparent muted/);
   assert.throws(() => remotion(t, '/proj/media'), /public folder/);
+  assert.match(tsx, /a\.mp4"\)\} volume=\{0\.891\}/);
+  assert.match(remotion(t, '/proj/public/memes', { ...p.video, mono: true }), /a\.mp4"\)\} volume=\{0\.631\}/, 'Remotion lowers mono voices by 3 dB');
   // Ducks are counted in the finished video: Remotion restarts volume callbacks after every pause.
   const later = compile(plan([beat({ id: 'a', afterLine: 1, asset: asset() }), beat({ id: 'b', at: 4.5, mode: 'over', asset: asset({ id: 'pack:p/y' }) })]));
   assert.equal(later.items[0]!.mode, 'insert');
@@ -296,4 +299,45 @@ test('sees empty stretches and real green screens, not grass or sky', () => {
   const env = new Array(150).fill(-20) as number[];
   assert.equal(hideEmpty(env, [[0, 2]]).findIndex((v) => v > -50), 100);
   assert.deepEqual(hideEmpty(env, [[0, 3]]), env, 'a clip with no picture anywhere keeps its sound');
+});
+
+test('beats follow their lines through a new recording', () => {
+  const lines = (...texts: string[]) => texts.map((text, i) => ({ n: i + 1, start: i * 2, end: i * 2 + 1.5, text, gap: 0.5 }));
+  const script = 'The whole database was gone.';
+  assert.equal(follow(script, 0.5, lines('Hello.', 'So the whole database was gone', 'Oops.'), true)?.n, 2, 'another wording');
+  assert.equal(follow('The database was gone and nobody had a backup.', 0.2, lines('The database was gone', 'and nobody had a backup.', 'Oops.'), true)?.n, 2, 'split: react after the end');
+  assert.equal(follow('The database was gone and nobody had a backup.', 0.2, lines('The database was gone', 'and nobody had a backup.', 'Oops.'), false)?.n, 1, 'split: land on the start');
+  assert.equal(follow('No.', 0.9, lines('No.', 'Yes.', 'Maybe.', 'No.'), true)?.n, 4, 'repeated lines: the nearest');
+  assert.equal(follow('データが全部消えた。', 0.5, lines('こんにちは。', 'データが全部消えました。'), true)?.n, 2);
+  assert.equal(follow(script, 0.5, lines('Something else entirely.', 'Oops.'), true), undefined);
+});
+
+test('scenes are not speech: a clip between two of them is a scene of its own', () => {
+  const p = plan([beat({ id: 'a', afterLine: 1, asset: asset() }), beat({ id: 's', role: 'sound', onLine: 2, asset: asset({ id: 'pack:p/s' }) })]);
+  p.video = { ...p.video, source: undefined, hasAudio: false, hasVideo: false, transcript: 'scenes', lines: [{ n: 1, start: 0, end: 5, text: 'Title', gap: 0 }, { n: 2, start: 5, end: 9, text: 'Button', gap: 0 }] };
+  p.video.canvas = { ...canvas, duration: 9 };
+  const t = compile(p);
+  assert.deepEqual(t.issues, []);
+  assert.deepEqual([t.items.find((i) => i.beat === 'a')!.mode, t.items.find((i) => i.beat === 'a')!.at, t.total], ['insert', 5, 11], 'exactly on the cut');
+  near(t.items.find((i) => i.beat === 's')!.at, 7 - 2 / 30, 0.001); // waits with its scene
+  assert.match(hyperframes(t, '/p/assets/memes', p.video), /New start times of scenes: 2 at 7s/);
+  p.beats = [beat({ id: 'a', at: 6, asset: asset() })];
+  assert.match(compile(p).issues[0]!.message, /middle of a scene/);
+});
+
+test('a voice-over is cut like footage, but as sound', () => {
+  const p = plan([beat({ id: 'a', afterLine: 1, asset: asset() })]);
+  p.video = { ...p.video, source: '/p/voice.mp3', hasVideo: false };
+  const html = hyperframes(compile(p), '/p/assets/memes', p.video);
+  assert.match(html, /<audio id="voice-2" class="clip" data-start="5\.0666" data-duration="16\.9333" data-media-start="3\.0667" data-track-index="10" src="assets\/voice\.mp3">/);
+  assert.ok(!html.includes('YOUR-FOOTAGE'));
+});
+
+test('a film can end on a clip, even when the last line runs to the very end', () => {
+  const p = plan([beat({ id: 'a', afterLine: 2, asset: asset() })]);
+  p.video.canvas = { ...canvas, duration: 6 };
+  const t = compile(p);
+  assert.deepEqual(t.issues, []);
+  assert.deepEqual([t.items[0]!.mode, t.items[0]!.at, t.total], ['insert', 6, 8]);
+  assert.match(remotion(t, '/p/public/memes'), /PIECES[^=]*= \[\[0, 0, 180\]\]/);
 });

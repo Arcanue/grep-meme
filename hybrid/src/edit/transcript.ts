@@ -146,6 +146,52 @@ export function wordTime(line: Line, word: string): number | undefined {
   return line.words?.find(([w]) => plain(w) === want)?.[1] ?? line.words?.find(([w]) => want.length > 2 && plain(w).startsWith(want))?.[1];
 }
 
+/** Words of a line spread evenly over its length, by how long each one is. */
+export function spread(line: Line): [string, number][] {
+  const words = line.text.split(/\s+/).filter(Boolean);
+  const total = words.reduce((s, w) => s + w.length + 1, 0);
+  let at = 0;
+  return words.map((w) => {
+    const start = line.start + ((line.end - line.start) * at) / total;
+    at += w.length + 1;
+    return [w, r3(start)];
+  });
+}
+
+/** Words to compare by; scripts written without spaces are compared by character. */
+const tokens = (s: string) =>
+  s.split(/\s+/).flatMap((w) => {
+    const p = plain(w);
+    return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(p) ? [...p] : p ? [p] : [];
+  });
+
+/**
+ * Find the line that says what `text` said, after the script was recorded, re-cut or transcribed anew.
+ * `was` is where it used to be (0 to 1), to tell repeated lines apart. `after` returns the line where the
+ * words end, for beats that react to them; otherwise the line where they begin.
+ */
+export function follow(text: string, was: number, lines: Line[], after: boolean): Line | undefined {
+  const want = tokens(text);
+  const said = lines.flatMap((line) => tokens(line.text).map((word) => ({ word, line })));
+  const end = Math.max(1, lines.at(-1)?.end ?? 1);
+  let best: { score: number; far: number; line: Line } | undefined;
+  for (let i = 0; want.length && i < said.length; i++) {
+    const left = new Map<string, number>();
+    for (const w of want) left.set(w, (left.get(w) ?? 0) + 1);
+    const hits = said.slice(i, i + want.length).filter(({ word }) => {
+      const n = left.get(word) ?? 0;
+      if (n) left.set(word, n - 1);
+      return n > 0;
+    });
+    const score = hits.length / want.length;
+    if (score < 0.5) continue;
+    const line = (after ? hits.at(-1) : hits[0])!.line;
+    const far = Math.abs(line.start / end - was);
+    if (!best || score > best.score || (score === best.score && far < best.far)) best = { score, far, line };
+  }
+  return best?.line;
+}
+
 export function clock(t: number): string {
   const s = Math.max(0, t);
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;

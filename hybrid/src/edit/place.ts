@@ -56,9 +56,15 @@ export function compile(plan: MemePlan): Timeline {
   const err = (beat: string | undefined, message: string) => void issues.push({ level: 'error', ...(beat ? { beat } : {}), message });
   const warn = (beat: string | undefined, message: string) => void issues.push({ level: 'warning', ...(beat ? { beat } : {}), message });
 
-  if (video.transcript === 'script') err(undefined, 'The timings are estimates from a script. Run read_video on the recorded video first.');
+  if (video.transcript === 'script') err(undefined, 'The timings are estimates from a script. Run read_video again with the voice-over, the scene times or a draft render, then place.');
+  // Scenes are pictures, not speech: nobody to talk over, and a clip between two of them is a scene of its own.
+  const scenes = video.transcript === 'scenes';
 
   const items: Item[] = [];
+  /** Where an item belongs in the original. A sound starts before its line but still belongs to it. */
+  const place = new Map<Item, number>();
+  /** Silence before a sound is heard, plus its head start on the picture. */
+  const early = new Map<Item, number>();
   for (const beat of plan.beats) {
     const anchor = anchorOf(beat, video);
     if (!anchor) {
@@ -66,8 +72,9 @@ export function compile(plan: MemePlan): Timeline {
       continue;
     }
     if (anchor.line && beat.anchorText !== undefined && anchor.line.text !== beat.anchorText) {
-      warn(beat.id, `Line ${anchor.line.n} changed since this beat was written: it was "${beat.anchorText}", now "${anchor.line.text}".`);
+      err(beat.id, `The line it reacts to ("${beat.anchorText}") is gone; line ${anchor.line.n} is now "${anchor.line.text}". Cast it again on another line, or remove it.`);
     }
+    if (beat.onWord && anchor.line?.words && wordTime(anchor.line, beat.onWord) === undefined) warn(beat.id, `"${beat.onWord}" is not in line ${anchor.line.n} any more, so it lands on the start of the line.`);
     const a = beat.asset;
     if (beat.role !== 'zoom') {
       if (!a) {
@@ -78,9 +85,11 @@ export function compile(plan: MemePlan): Timeline {
       if (plan.purpose === 'commercial' && !isCleared(a.rights)) err(beat.id, `"${a.title}" is ${a.rights}: not cleared for a commercial video.`);
     }
 
-    const hit = anchor.t + (anchor.after ? TIMING.visualDelayFrames * frame : 0);
+    const hit = anchor.t + (anchor.after && !scenes ? TIMING.visualDelayFrames * frame : 0);
     const hold = r3(beat.role === 'zoom' ? (beat.hold ?? HOLD.zoom.ideal) : Math.min(beat.hold ?? a!.duration, a!.duration));
-    const srcAt = snap(beat.role === 'sound' ? hit - TIMING.soundLeadFrames * frame - a!.onset : hit);
+    const wanted = snap(beat.role === 'sound' ? hit - TIMING.soundLeadFrames * frame - a!.onset : hit);
+    // Ending on a clip: the last line often runs right up to the end of the film.
+    const srcAt = beat.role === 'cutaway' && anchor.t <= canvas.duration + 0.05 ? Math.min(wanted, snap(canvas.duration)) : wanted;
     if (srcAt > canvas.duration + 0.05) {
       err(beat.id, `Starts at ${clock(srcAt)}, after the video ends (${clock(canvas.duration)}).`);
       continue;
@@ -89,15 +98,16 @@ export function compile(plan: MemePlan): Timeline {
 
     let mode: Item['mode'] = 'over';
     if (beat.role === 'cutaway') {
-      const room = roomAt(srcAt, video);
+      const room = scenes ? Infinity : roomAt(srcAt, video);
+      const midway = video.lines.some((l) => srcAt > l.start + (scenes ? 0.05 : -0.05) && srcAt < l.end - 0.05);
       const pastEnd = srcAt + hold > canvas.duration + frame;
-      mode = beat.mode ?? (pastEnd || (audible && hold > room + TIMING.spillSeconds) ? 'insert' : 'over');
+      mode = beat.mode ?? (scenes || pastEnd || (audible && hold > room + TIMING.spillSeconds) ? 'insert' : 'over');
       if (mode === 'over' && audible && hold > room + TIMING.spillSeconds) warn(beat.id, 'Its sound plays over someone talking. Mute it, shorten it, or use mode "insert".');
-      if (mode === 'insert' && room === 0) warn(beat.id, 'Pauses the video in the middle of a line. Anchor it after a line instead.');
+      if (mode === 'insert' && midway) warn(beat.id, `Pauses the video in the middle of a ${scenes ? 'scene' : 'line'}. Anchor it after a line instead.`);
     } else if (srcAt + hold > canvas.duration + 0.25) warn(beat.id, `Runs ${(srcAt + hold - canvas.duration).toFixed(1)}s past the end of the video and will be cut off.`);
     if (hold > HOLD[beat.role].max) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.role}s stop being funny after about ${HOLD[beat.role].max}s.`);
 
-    items.push({
+    const item: Item = {
       beat: beat.id,
       role: beat.role,
       title: a?.title ?? 'Punch-in',
@@ -112,11 +122,14 @@ export function compile(plan: MemePlan): Timeline {
       hasAlpha: !!a?.hasAlpha,
       ...(beat.role === 'overlay' ? { box: overlayBox(canvas, a!, beat.size, beat.position) } : {}),
       ...(beat.role === 'zoom' ? { zoom: beat.size && beat.size > 1 ? beat.size : ZOOM_SCALE } : {}),
-    });
+    };
+    items.push(item);
+    place.set(item, anchor.after ? srcAt : Math.max(srcAt, snap(hit)));
+    if (beat.role === 'sound') early.set(item, a!.onset + (TIMING.soundLeadFrames + 1) * frame);
   }
 
   // An insert pauses the video, so everything after it moves later.
-  items.sort((x, y) => x.srcAt - y.srcAt || Number(y.mode === 'insert') - Number(x.mode === 'insert'));
+  items.sort((x, y) => place.get(x)! - place.get(y)! || Number(y.mode === 'insert') - Number(x.mode === 'insert'));
   let shift = 0;
   for (const it of items) {
     it.at = snap(it.srcAt + shift);
@@ -127,7 +140,8 @@ export function compile(plan: MemePlan): Timeline {
   }
   const total = canvas.duration + shift;
 
-  const overlaps = (x: Item, y: Item, slack = 0) => x.at < y.at + y.hold + slack && y.at < x.at + x.hold + slack;
+  const from = (i: Item) => i.at + (early.get(i) ?? 0);
+  const overlaps = (x: Item, y: Item, slack = 0) => from(x) < y.at + y.hold + slack && from(y) < x.at + x.hold + slack;
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
       const [x, y] = [items[i]!, items[j]!];

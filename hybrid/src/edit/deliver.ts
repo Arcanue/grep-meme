@@ -54,7 +54,7 @@ export async function placeMemes(o: PlaceOptions): Promise<Placed> {
   if (timeline.issues.some((i) => i.level === 'error')) return { plan, timeline, written: [] };
 
   const written = [writeGenerated(join(resolve(o.dir), 'cues.md'), cues(timeline))];
-  if (o.exports?.includes('remotion')) written.push(writeGenerated(join(resolve(o.codeDir ?? codeFolder(o.dir)), 'MemeTrack.tsx'), remotion(timeline, o.dir)));
+  if (o.exports?.includes('remotion')) written.push(writeGenerated(join(resolve(o.codeDir ?? codeFolder(o.dir)), 'MemeTrack.tsx'), remotion(timeline, o.dir, plan.video)));
   if (o.exports?.includes('hyperframes')) written.push(writeGenerated(join(resolve(o.dir), 'memes.html'), hyperframes(timeline, o.dir, plan.video)));
 
   const rendered = o.render ? await renderTimeline(o.dir, timeline, plan.video, { draft: o.render === 'draft', output: o.output }) : undefined;

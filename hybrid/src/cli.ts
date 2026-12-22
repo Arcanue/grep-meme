@@ -10,7 +10,8 @@ const HELP = `grep-meme v${VERSION} — memes, reaction clips, GIFs, stickers & 
 Usage: grep-meme <command> [options]
 
 Add memes to a video (one folder holds the plan and the clips):
-  read <dir> <video>          Read a video            [--transcript f.srt] [--lang es] [--region BR]
+  read <dir> [video|voice]    Read what exists so far [--transcript f.srt|script.txt] [--scenes s.json] [--size 1080x1920@30]
+                                                      [--duration 20] [--lang es] [--region BR]
                                                       [--style dry|balanced|chaotic] [--commercial]
   cast <dir> --from b.json    Find candidates for a list of beats (same fields as the cast_memes tool)
   pick <dir> --from p.json    {"picks": [...], "confirm": [...], "reject": [...]}
@@ -60,7 +61,7 @@ async function main(): Promise<void> {
       search: { type: 'string' }, url: { type: 'string' }, 'green-screen': { type: 'boolean' }, 'origin-type': { type: 'string' },
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
-      overwrite: { type: 'boolean' }, transcript: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
+      overwrite: { type: 'boolean' }, transcript: { type: 'string' }, scenes: { type: 'string' }, size: { type: 'string' }, duration: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
       export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
@@ -90,7 +91,10 @@ async function main(): Promise<void> {
       let image: Buffer | undefined;
       if (cmd === 'read') {
         const { readVideo, describeVideo } = await import('./edit/read.ts');
-        const r = await readVideo({ dir, video: positionals[1], transcript: s('transcript'), language: s('lang'), region: s('region'), style: s('style') as never, purpose: o.commercial ? 'commercial' : undefined });
+        const size = s('size') ? /^(\d+)x(\d+)(?:@([\d.]+))?$/.exec(s('size')!) : undefined;
+        if (size === null) throw new Error('--size must look like 1080x1920 or 1080x1920@30');
+        const canvas = { ...(size ? { width: Number(size[1]), height: Number(size[2]), ...(size[3] ? { fps: Number(size[3]) } : {}) } : {}), ...(s('duration') ? { duration: Number(s('duration')) } : {}) };
+        const r = await readVideo({ dir, video: positionals[1], transcript: s('transcript'), scenes: s('scenes') ? JSON.parse(readFileSync(resolve(s('scenes')!), 'utf8')) : undefined, canvas, language: s('lang'), region: s('region'), style: s('style') as never, purpose: o.commercial ? 'commercial' : undefined });
         [text, image] = [describeVideo(r.plan, r), r.image];
       } else if (cmd === 'cast') {
         const { castBeats, describeCast } = await import('./edit/cast.ts');
