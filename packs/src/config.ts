@@ -3,7 +3,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync } from 'node:fs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const USER_AGENT = `grep-meme-packs/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
 
 /** Canonical remote registry + blocklist (raw GitHub). Mirrors can be added with GREP_MEME_PACKS_REGISTRY. */

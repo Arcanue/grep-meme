@@ -1,6 +1,6 @@
 {
   "name": "grep-meme-packs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Self-hosted, offline meme media packs for coding agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian packs). Local MCP server + Claude Code plugin + pack builder.",
   "type": "module",
   "bin": {
