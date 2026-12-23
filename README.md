@@ -1,4 +1,9 @@
-# grep-meme
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/name-on-dark.svg">
+    <img src="docs/logo/name-on-light.svg" alt="grep-meme" width="420">
+  </picture>
+</h1>
 
 **Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a video, or let it make one, and it finds the moments that deserve a reaction, casts memes for them, and places them to the frame. Reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, from any country and in any language. It runs locally with no account, no watermarks and no caps.
 
