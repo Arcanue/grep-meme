@@ -110,6 +110,65 @@ test('two-pass loudnorm lands on -16 LUFS for a short clip', { skip }, async () 
   assert.ok(Math.abs(i + 16) <= 1, `integrated loudness ${i} LUFS`);
 });
 
+/** Synthetic template: 1 s silent title card → 1.5 s loud tone with motion → 2 s silent static end card. */
+async function makeTemplate(): Promise<string> {
+  const out = join(dir, 'template.mp4');
+  const r = await run(ffmpeg!, [
+    '-v', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=navy:s=320x180:d=1:r=25',
+    '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=1.5:r=25',
+    '-f', 'lavfi', '-i', 'color=c=black:s=320x180:d=2:r=25',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=1',
+    '-f', 'lavfi', '-i', 'sine=frequency=600:duration=1.5',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=2',
+    '-filter_complex', '[0][1][2]concat=n=3:v=1:a=0[v];[3][4][5]concat=n=3:v=0:a=1[a]',
+    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', out,
+  ]);
+  assert.equal(r.code, 0, r.stderr);
+  return out;
+}
+
+test('find_moment skips the title and end cards and returns the loud, moving part', { skip }, async () => {
+  const { findMoment } = await import('../src/media/moment.ts');
+  const r = await findMoment({ path: await makeTemplate() });
+  const top = r.candidates[0]!;
+  assert.ok(top, 'a candidate');
+  assert.ok(top.start >= 0.8 && top.start <= 1.15, `start ${top.start}`);
+  assert.ok(top.end >= 2.4 && top.end <= 2.8, `end ${top.end}`);
+  assert.ok(r.still.some(([a, b]) => a <= 0.1 && b >= 0.9), `title card seen as static: ${JSON.stringify(r.still)}`);
+  assert.ok(r.still.some(([a, b]) => a <= 2.6 && b >= 4.3), `end card seen as static: ${JSON.stringify(r.still)}`);
+});
+
+test('find_moment cue: uses a whisper CLI when present, notes its absence otherwise', { skip }, async () => {
+  const { findMoment } = await import('../src/media/moment.ts');
+  const { writeFileSync, chmodSync } = await import('node:fs');
+  const src = await makeTemplate();
+  // A stand-in for whisper-ctranslate2: writes word timings for "wow" at 3.0–3.4 s.
+  const stub = join(dir, 'whisper-stub');
+  writeFileSync(stub, `#!/bin/sh
+out=""; lang=""
+while [ $# -gt 0 ]; do case "$1" in --output_dir) out="$2"; shift;; --language) lang="$2"; shift;; esac; shift; done
+echo "{\\"segments\\":[{\\"start\\":2.9,\\"end\\":3.5,\\"text\\":\\" Wow!\\",\\"words\\":[{\\"word\\":\\" Wow!\\",\\"start\\":3.0,\\"end\\":3.4}]}],\\"lang\\":\\"$lang\\"}" > "$out/template.json"
+`);
+  chmodSync(stub, 0o755);
+  process.env.GREP_MEME_WHISPER = stub;
+  try {
+    const r = await findMoment({ path: src, cue: 'wow' });
+    assert.match(r.candidates[0]!.reason, /heard "Wow!"/);
+    assert.ok(r.candidates[0]!.start >= 2.8 && r.candidates[0]!.start <= 3.0);
+  } finally {
+    delete process.env.GREP_MEME_WHISPER;
+  }
+  process.env.GREP_MEME_WHISPER = join(dir, 'no-such-whisper');
+  try {
+    const r = await findMoment({ path: src, cue: 'wow' });
+    assert.ok(r.notes.some((n) => n.includes('cue "wow"')), r.notes.join('; '));
+    assert.ok(r.candidates.length >= 1, 'still ranks by sound and motion');
+  } finally {
+    delete process.env.GREP_MEME_WHISPER;
+  }
+});
+
 test('VP8 and VP9 webm inputs both decode (regression: libvpx-vp9 forced on every .webm)', { skip }, async () => {
   for (const [name, codec] of [['vp8', ['-c:v', 'libvpx', '-b:v', '300k']], ['vp9', ['-c:v', 'libvpx-vp9', '-b:v', '300k']]] as const) {
     const src = join(dir, `${name}.webm`);

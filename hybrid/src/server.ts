@@ -6,6 +6,7 @@ import { addEntry } from './contrib/index.ts';
 import { getMeme, searchMemes, sourceStatus, trendingMemes } from './engine.ts';
 import { findFfmpeg, findYtdlp } from './media/bin.ts';
 import { fetchMeme } from './media/fetch.ts';
+import { findMoment } from './media/moment.ts';
 import { ALL_FORMATS, prepareMeme } from './media/prep.ts';
 import { previewLocal, previewMeme } from './media/preview.ts';
 import { getIndex } from './index/load.ts';
@@ -32,7 +33,7 @@ Adding memes to a video, whether it is finished or you are still making it: work
 A quick voice-over covered in pictures (news, explainers) wants style narrated in step 1: memes are silent and never stop the voice.
 Timing, loudness, spacing and safe areas are computed. Spend your effort on which moments are funny.
 
-Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming.
+Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming. find_moment {path} gives the usable start and end of a long template.
 
 Match memes to the audience of the video, not to a default culture. Index entries describe a meme, but unless a video is pinned or confirmed it comes from a YouTube search and can be the wrong one, so always look. Pass on the credits. Fewer, better-timed memes are funnier.`;
 
@@ -259,6 +260,39 @@ export function createServer(): McpServer {
           fadeOut: a.fade_out,
         });
         return json({ path: r.path, format: r.format, ...(r.keyColor ? { key_color: r.keyColor } : {}), duration: r.info.duration, size: `${r.info.width}x${r.info.height}`, has_alpha: r.info.hasAlpha, has_audio: r.info.hasAudio, bytes: r.info.sizeBytes, notes: r.notes });
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    'find_moment',
+    {
+      title: 'Find the usable moment in a meme clip',
+      description:
+        'Meme templates are often 10-60 s with title cards, long speech and promo end cards. Analyse a local clip (e.g. the path from fetch_meme) and return the best short moments as {start, end, score, reason}, from loudness/onsets, on-screen motion, scene cuts and static title/end cards. Give cue (a word heard in the moment, e.g. "wow") to locate it by speech when a whisper CLI is installed. Pass the chosen start/end to prepare_meme.',
+      inputSchema: {
+        path: z.string().describe('Local video or audio file.'),
+        cue: z.string().optional().describe('A word or short phrase spoken in the wanted moment.'),
+        language: z.string().optional().describe('Speech language for cue (ISO 639-1). Default: "en" for Latin-script cues.'),
+        max: z.number().int().min(1).max(10).optional().describe('How many candidates (default 3).'),
+        max_length: z.number().min(0.5).max(30).optional().describe('Longest moment to propose in seconds (default 6).'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (a) => {
+      try {
+        const r = await findMoment({ path: a.path, cue: a.cue, language: a.language, max: a.max, maxLength: a.max_length });
+        return json({
+          path: r.path,
+          duration: r.duration,
+          candidates: r.candidates,
+          scene_cuts: r.cuts,
+          static_stretches: r.still,
+          ...(r.notes.length ? { notes: r.notes } : {}),
+          next: r.candidates[0] ? `prepare_meme {input: "${r.path}", start: ${r.candidates[0].start}, end: ${r.candidates[0].end}}` : undefined,
+        });
       } catch (e) {
         return fail(e);
       }

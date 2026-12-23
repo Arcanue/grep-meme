@@ -31,6 +31,7 @@ Find and prepare single memes:
                                                    [--cutout] [--label "TEXT"] [--label-at top|bottom]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
+  find-moment <file>          Best short moments in a long template  [--cue word] [--lang en] [--max 3] [--max-length 6] [--json]
   sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
   add                         Add an entry to the index (interactive flags or --from file.yaml)
                                 --title --kind --description --tags a,b --quote --lang --region --search --url
@@ -69,7 +70,7 @@ async function main(): Promise<void> {
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
       overwrite: { type: 'boolean' }, transcript: { type: 'string' }, scenes: { type: 'string' }, size: { type: 'string' }, duration: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
-      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, cue: { type: 'string' }, max: { type: 'string' }, 'max-length': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
@@ -202,6 +203,23 @@ async function main(): Promise<void> {
         fadeOut: numOpt(o['fade-out']),
       });
       return void console.log(o.json ? JSON.stringify(r, null, 2) : `${r.path}\n  ${r.format} · ${r.info.duration ?? '?'}s · ${r.info.width}x${r.info.height} · alpha:${r.info.hasAlpha} · audio:${r.info.hasAudio}${r.notes.map((n) => `\n  note: ${n}`).join('')}`);
+    }
+
+    case 'find-moment':
+    case 'moment': {
+      const input = positionals[0];
+      if (!input) throw new Error('Usage: grep-meme find-moment <file> [--cue word]');
+      const { findMoment } = await import('./media/moment.ts');
+      const r = await findMoment({ path: input, cue: s('cue'), language: s('lang'), max: numOpt(o.max), maxLength: numOpt(o['max-length']) });
+      if (o.json) return void console.log(JSON.stringify(r, null, 2));
+      console.log(`${r.path}  (${r.duration}s)`);
+      for (const c of r.candidates) console.log(`  ${c.start.toFixed(2)}–${c.end.toFixed(2)}s  score ${c.score.toFixed(2)}  ${c.reason}`);
+      if (r.cuts.length) console.log(`  cuts: ${r.cuts.join(', ')}`);
+      if (r.still.length) console.log(`  static: ${r.still.map(([a, b]) => `${a}–${b}`).join(', ')}`);
+      for (const n of r.notes) console.log(`  note: ${n}`);
+      const top = r.candidates[0];
+      if (top) console.log(`\n  next: grep-meme prep ${JSON.stringify(r.path)} --start ${top.start} --end ${top.end}`);
+      return;
     }
 
     case 'sources':
