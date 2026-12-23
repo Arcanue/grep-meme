@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.GREP_MEME_HOME = mkdtempSync(join(tmpdir(), 'grep-meme-media-'));
 process.env.GREP_MEME_QUIET = '1';
 
-const { findFfmpeg, run } = await import('../src/media/bin.ts');
+const { findFfmpeg, run, sweep } = await import('../src/media/bin.ts');
 const { prepareMeme, detectKeyColor } = await import('../src/media/prep.ts');
 const { probe } = await import('../src/media/probe.ts');
 const { previewLocal } = await import('../src/media/preview.ts');
@@ -110,91 +110,6 @@ test('two-pass loudnorm lands on -16 LUFS for a short clip', { skip }, async () 
   assert.ok(Math.abs(i + 16) <= 1, `integrated loudness ${i} LUFS`);
 });
 
-/** Synthetic template: 1 s silent title card → 1.5 s loud tone with motion → 2 s silent static end card. */
-async function makeTemplate(): Promise<string> {
-  const out = join(dir, 'template.mp4');
-  const r = await run(ffmpeg!, [
-    '-v', 'error', '-y',
-    '-f', 'lavfi', '-i', 'color=c=navy:s=320x180:d=1:r=25',
-    '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=1.5:r=25',
-    '-f', 'lavfi', '-i', 'color=c=black:s=320x180:d=2:r=25',
-    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=1',
-    '-f', 'lavfi', '-i', 'sine=frequency=600:duration=1.5',
-    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=2',
-    '-filter_complex', '[0][1][2]concat=n=3:v=1:a=0[v];[3][4][5]concat=n=3:v=0:a=1[a]',
-    '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', out,
-  ]);
-  assert.equal(r.code, 0, r.stderr);
-  return out;
-}
-
-test('find_moment skips the title and end cards and returns the loud, moving part', { skip }, async () => {
-  const { findMoment } = await import('../src/media/moment.ts');
-  const r = await findMoment({ path: await makeTemplate() });
-  const top = r.candidates[0]!;
-  assert.ok(top, 'a candidate');
-  assert.ok(top.start >= 0.8 && top.start <= 1.15, `start ${top.start}`);
-  assert.ok(top.end >= 2.4 && top.end <= 2.8, `end ${top.end}`);
-  assert.ok(r.still.some(([a, b]) => a <= 0.1 && b >= 0.9), `title card seen as static: ${JSON.stringify(r.still)}`);
-  assert.ok(r.still.some(([a, b]) => a <= 2.6 && b >= 4.3), `end card seen as static: ${JSON.stringify(r.still)}`);
-});
-
-test('find_moment cue: uses a whisper CLI when present, notes its absence otherwise', { skip }, async () => {
-  const { findMoment } = await import('../src/media/moment.ts');
-  const { writeFileSync, chmodSync } = await import('node:fs');
-  const src = await makeTemplate();
-  // A stand-in for whisper-ctranslate2: writes word timings for "wow" at 3.0–3.4 s.
-  const stub = join(dir, 'whisper-stub');
-  writeFileSync(stub, `#!/bin/sh
-out=""; lang=""
-while [ $# -gt 0 ]; do case "$1" in --output_dir) out="$2"; shift;; --language) lang="$2"; shift;; esac; shift; done
-echo "{\\"segments\\":[{\\"start\\":2.9,\\"end\\":3.5,\\"text\\":\\" Wow!\\",\\"words\\":[{\\"word\\":\\" Wow!\\",\\"start\\":3.0,\\"end\\":3.4}]}],\\"lang\\":\\"$lang\\"}" > "$out/template.json"
-`);
-  chmodSync(stub, 0o755);
-  process.env.GREP_MEME_WHISPER = stub;
-  try {
-    const r = await findMoment({ path: src, cue: 'wow' });
-    assert.match(r.candidates[0]!.reason, /heard "Wow!"/);
-    assert.ok(r.candidates[0]!.start >= 2.8 && r.candidates[0]!.start <= 3.0);
-  } finally {
-    delete process.env.GREP_MEME_WHISPER;
-  }
-  process.env.GREP_MEME_WHISPER = join(dir, 'no-such-whisper');
-  try {
-    const r = await findMoment({ path: src, cue: 'wow' });
-    assert.ok(r.notes.some((n) => n.includes('cue "wow"')), r.notes.join('; '));
-    assert.ok(r.candidates.length >= 1, 'still ranks by sound and motion');
-  } finally {
-    delete process.env.GREP_MEME_WHISPER;
-  }
-});
-
-test('watermark: finds a static text overlay on moving footage and delogo removes it', { skip }, async () => {
-  const { detectWatermark } = await import('../src/media/watermark.ts');
-  const src = join(dir, 'wm.mp4');
-  // Moving footage (testsrc2) with a static "URL" burned into the bottom-right.
-  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:d=3:r=25', '-vf', "drawtext=text='www.memetest.example':fontsize=28:fontcolor=white:x=w-tw-40:y=h-th-30", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
-  assert.equal(r.code, 0, r.stderr);
-  const wm = await detectWatermark(src);
-  assert.equal(wm.where, 'bottom-right', JSON.stringify(wm));
-  const b = wm.box!;
-  // The text sits around x 940–1240, y 662–690.
-  assert.ok(b.x >= 850 && b.x <= 960 && b.x + b.w >= 1220 && b.x + b.w <= 1279, `x range ${JSON.stringify(b)}`);
-  assert.ok(b.y >= 630 && b.y <= 665 && b.y + b.h >= 685 && b.y + b.h <= 719 && b.h <= 70, `y range ${JSON.stringify(b)}`);
-  const out = await prepareMeme({ input: src, delogo: 'auto', outDir: dir });
-  assert.ok(out.notes.some((n) => n.startsWith('removed a watermark')), out.notes.join('; '));
-});
-
-test('watermark: a still image gives a reason instead of a guess', { skip }, async () => {
-  const { detectWatermark } = await import('../src/media/watermark.ts');
-  const src = join(dir, 'still.mp4');
-  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=640x360:d=1:r=1', '-vf', 'loop=loop=75:size=1:start=0,fps=25', '-t', '3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
-  assert.equal(r.code, 0, r.stderr);
-  const wm = await detectWatermark(src);
-  assert.equal(wm.box, undefined);
-  assert.ok(wm.reason, 'explains why');
-});
-
 test('tight: keyed output is cropped to the moving subject, alpha kept', { skip }, async () => {
   const src = await makeGreenScreen(); // 640x360; 160px red box moving from x=100 to x≈300 at y=100
   const r = await prepareMeme({ input: src, chromaKey: 'auto', tight: true, format: 'webm', outDir: dir });
@@ -222,7 +137,6 @@ test('VP8 and VP9 webm inputs both decode (regression: libvpx-vp9 forced on ever
 });
 
 test('prepare: impossible trims fail clearly and leave no partial files', { skip }, async () => {
-  const { readdirSync } = await import('node:fs');
   const src = await makeGreenScreen(); // 2 s
   await assert.rejects(prepareMeme({ input: src, start: 5, format: 'mp4', outDir: dir }), /past the end of the clip/);
   await assert.rejects(prepareMeme({ input: src, start: 1.5, end: 1, format: 'mp4', outDir: dir }), /must be after start/);
@@ -232,7 +146,6 @@ test('prepare: impossible trims fail clearly and leave no partial files', { skip
 
 test('fetch: concurrent identical fetches share one download; a failed one caches nothing', { skip }, async () => {
   const { createServer } = await import('node:http');
-  const { readFileSync, readdirSync } = await import('node:fs');
   const { fetchMeme } = await import('../src/media/fetch.ts');
   const clip = join(dir, 'served.webm');
   const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=3', '-f', 'lavfi', '-i', 'sine=d=3', '-c:v', 'libvpx', '-b:v', '300k', '-c:a', 'libopus', '-shortest', clip]);
@@ -257,4 +170,59 @@ test('fetch: concurrent identical fetches share one download; a failed one cache
   } finally {
     server.close();
   }
+});
+
+test('a transparent still picture is seen as transparent (regression: ffmpeg 9 gave no frame to look at)', { skip }, async () => {
+  const png = join(dir, 'clear.png');
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red@0.0:s=64x64,format=rgba', '-frames:v', '1', '-update', '1', png]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal((await probe(png)).hasAlpha, true);
+});
+
+test('prepare never replaces its input, also when the format decides the file name', { skip }, async () => {
+  const src = await makeGreenScreen();
+  const before = readFileSync(src);
+  await assert.rejects(prepareMeme({ input: src, output: src, start: 0.5, end: 1 }), /would replace the input/);
+  const webm = join(dir, 'own.webm');
+  await prepareMeme({ input: src, output: webm, format: 'webm' });
+  // Transparency needs webm, so this output becomes own.webm as well.
+  await assert.rejects(prepareMeme({ input: webm, output: join(dir, 'own.mp4'), chromaKey: 'auto' }), /would replace the input/);
+  assert.ok(readFileSync(src).equals(before));
+});
+
+test('crop to the subject follows it for the whole clip, not only at the start', { skip, timeout: 60_000 }, async () => {
+  const src = join(dir, 'late.mp4');
+  // Stands left for 11 s, then right.
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x00B140:s=320x180:d=14:r=10', '-f', 'lavfi', '-i', 'color=c=red:s=40x80:d=14:r=10', '-filter_complex', "[0][1]overlay=x='if(lt(t,11),20,250)':y=60", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const out = await prepareMeme({ input: src, chromaKey: 'auto', tight: true, format: 'webm', outDir: dir });
+  assert.ok(out.info.width! >= 265, `width ${out.info.width}`);
+});
+
+test('delogo blurs only the box it is given', { skip }, async () => {
+  const src = join(dir, 'logo.png');
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=320x180,drawbox=x=200:y=100:w=40:h=20:color=white:t=fill', '-frames:v', '1', '-update', '1', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const mean = async (path: string) => Number(/YAVG=([\d.]+)/.exec((await run(ffmpeg!, ['-v', 'info', '-i', path, '-vf', 'crop=40:20:200:100,signalstats,metadata=print', '-f', 'null', '-'])).stderr)?.[1]);
+  const out = await prepareMeme({ input: src, delogo: { x: 194, y: 94, w: 52, h: 32 }, format: 'png', outDir: dir });
+  assert.ok((await mean(src)) > 200 && (await mean(out.path)) < 40, `${await mean(src)} → ${await mean(out.path)}`);
+});
+
+test('a webm replaced by one with another codec is read with the right decoder', { skip }, async () => {
+  const src = join(dir, 'swap.webm');
+  for (const codec of ['libvpx', 'libvpx-vp9']) {
+    const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=1', '-c:v', codec, '-b:v', '300k', src]);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal((await prepareMeme({ input: src, format: 'mp4', outDir: dir })).info.width, 320);
+  }
+});
+
+test('leftovers of killed downloads go after an hour, everything else stays', () => {
+  const d = join(dir, 'scratch');
+  mkdirSync(d);
+  for (const n of ['x.raw-abc.mp4', 'new.raw-abc.mp4', 'kept.mp4']) writeFileSync(join(d, n), 'x');
+  const old = new Date(Date.now() - 2 * 3600_000);
+  for (const n of ['x.raw-abc.mp4', 'kept.mp4']) utimesSync(join(d, n), old, old);
+  sweep(d, (n) => n.includes('.raw-'));
+  assert.deepEqual(['x.raw-abc.mp4', 'new.raw-abc.mp4', 'kept.mp4'].map((n) => existsSync(join(d, n))), [false, true, true]);
 });

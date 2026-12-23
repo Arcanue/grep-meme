@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
@@ -7,7 +7,6 @@ import { requireFfmpeg, run, runBuffer } from './bin.ts';
 import { labelImage } from './label.ts';
 import { inputArgs, probe, type ProbeInfo } from './probe.ts';
 import { readStill } from './still.ts';
-import { clampBox, detectWatermark, type Box } from './watermark.ts';
 
 export const VIDEO_FORMATS = ['mp4', 'webm', 'mov', 'gif'] as const;
 export const AUDIO_FORMATS = ['mp3', 'wav', 'm4a', 'ogg'] as const;
@@ -25,6 +24,13 @@ export const ASPECTS: Record<string, [number, number]> = {
   '4:3': [1440, 1080],
 };
 
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PrepOptions {
   input: string;
   /** Explicit output path. Otherwise <outDir>/<input-name>.<suffix>.<format>. */
@@ -41,11 +47,8 @@ export interface PrepOptions {
   despill?: boolean;
   /** Remove letterbox / black bars (cropdetect). */
   autoCrop?: boolean;
-  /**
-   * Remove a burned-in watermark with ffmpeg delogo: 'auto' finds a static overlay over moving footage;
-   * or give the box in source pixels.
-   */
-  delogo?: 'auto' | Box;
+  /** Blur this box, in source pixels, into its surroundings (ffmpeg delogo). */
+  delogo?: Box;
   aspect?: string;
   /** cover = fill and crop, contain = pad, blur = whole frame over a blurred copy of itself. */
   fit?: 'cover' | 'contain' | 'blur';
@@ -139,12 +142,19 @@ async function detectCrop(input: string, start = 0): Promise<string | undefined>
   return all.at(-1)?.[1];
 }
 
+/** Clamp a box into the frame for ffmpeg delogo (which rejects boxes touching the edge). */
+export function clampBox(b: Box, width: number, height: number): Box {
+  const x = Math.max(1, Math.min(width - 3, Math.round(b.x)));
+  const y = Math.max(1, Math.min(height - 3, Math.round(b.y)));
+  return { x, y, w: Math.max(2, Math.min(width - x - 2, Math.round(b.w))), h: Math.max(2, Math.min(height - y - 2, Math.round(b.h))) };
+}
+
 /** Where anything is visible after keying, over the whole window. (cropdetect averages rows, so it misses small figures.) */
 async function subjectBox(input: string, start: number, seconds: number, keyed: string[], size: { width: number; height: number }): Promise<{ w: number; h: number; x: number; y: number } | undefined> {
   const { ffmpeg } = requireFfmpeg();
   const W = 160;
   const H = Math.max(2, Math.round((W * size.height) / size.width));
-  const buf = await runBuffer(ffmpeg, ['-v', 'error', '-ss', String(start), ...inputArgs(input), '-t', String(seconds), '-vf', [...keyed, 'alphaextract', 'fps=6', `scale=${W}:${H}:flags=area`].join(','), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], 60_000).catch(() => undefined);
+  const buf = await runBuffer(ffmpeg, ['-v', 'error', '-ss', String(start), ...inputArgs(input), '-t', String(seconds), '-vf', [...keyed, 'alphaextract', `fps=${seconds > 30 ? 2 : 6}`, `scale=${W}:${H}:flags=area`].join(','), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], 5 * 60_000).catch(() => undefined);
   if (!buf?.length) return undefined;
   let [left, right, top, bottom] = [W, -1, H, -1];
   for (let f = 0; f + W * H <= buf.length; f += W * H) {
@@ -211,6 +221,11 @@ function atempoChain(speed: number): string[] {
   while (s < 0.5) { out.push('atempo=0.5'); s /= 0.5; }
   out.push(`atempo=${s.toFixed(4)}`);
   return out;
+}
+
+/** Also true for another spelling of the path (a link, or other upper and lower case on Mac and Windows). */
+function sameFile(a: string, b: string): boolean {
+  return existsSync(b) && realpathSync.native(a) === realpathSync.native(b);
 }
 
 function defaultOut(o: PrepOptions, fmt: OutFormat): string {
@@ -344,18 +359,9 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
     if (speed !== 1) vf.push(`setpts=PTS/${speed}`);
     // Watermark removal works in source pixels, so it goes before any crop.
     if (o.delogo && src.width && src.height) {
-      let box: Box | undefined;
-      if (o.delogo === 'auto') {
-        const wm = await detectWatermark(input, o.start, o.end);
-        if (wm.box) {
-          box = wm.box;
-          notes.push(`removed a watermark (${wm.where}, delogo ${box.x},${box.y} ${box.w}x${box.h})`);
-        } else notes.push(`delogo=auto: ${wm.reason ?? 'no watermark found'}`);
-      } else {
-        box = clampBox(o.delogo, src.width, src.height);
-        notes.push(`delogo ${box.x},${box.y} ${box.w}x${box.h}`);
-      }
-      if (box) vf.push(`delogo=x=${box.x}:y=${box.y}:w=${box.w}:h=${box.h}`);
+      const { x, y, w, h } = clampBox(o.delogo, src.width, src.height);
+      notes.push(`blurred the box ${x},${y} ${w}x${h}: look at the result`);
+      vf.push(`delogo=x=${x}:y=${y}:w=${w}:h=${h}`);
     }
     if (o.autoCrop) {
       const crop = await detectCrop(input, start);
@@ -376,12 +382,12 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
     if (o.tight && !alpha) notes.push('cropping to the subject needs transparency (chroma_key, or a source that has it): skipped');
     else if (o.tight && src.width && src.height) {
       const seen = [...vf.filter((f) => !f.startsWith('setpts')), ...(keyColor ? [] : ['format=yuva444p'])];
-      const box = await subjectBox(input, start, Math.min(10, (outDur ?? 3) * speed), seen, size);
+      const box = await subjectBox(input, start, (outDur ?? 3) * speed, seen, size);
       if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
         cutOffBelow = box.y + box.h >= size.height * 0.985;
         vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
         size = { width: box.w, height: box.h };
-      }
+      } else notes.push(box ? 'not cropped: the subject already fills most of the frame' : 'not cropped: no subject found');
     }
     let W = o.width;
     let H = o.height;
@@ -463,6 +469,7 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
 
+  if (sameFile(input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
   // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
   // a killed or failed encode used to leave a truncated file under the final name, which callers (the
   // fetch cache) then treated as done forever.

@@ -6,7 +6,6 @@ import { addEntry } from './contrib/index.ts';
 import { getMeme, searchMemes, sourceStatus, trendingMemes } from './engine.ts';
 import { findFfmpeg, findYtdlp } from './media/bin.ts';
 import { fetchMeme } from './media/fetch.ts';
-import { findMoment } from './media/moment.ts';
 import { ALL_FORMATS, prepareMeme } from './media/prep.ts';
 import { previewLocal, previewMeme } from './media/preview.ts';
 import { getIndex } from './index/load.ts';
@@ -33,7 +32,7 @@ Adding memes to a video, whether it is finished or you are still making it: work
 A quick voice-over covered in pictures (news, explainers) wants style narrated in step 1: memes are silent and never stop the voice.
 Timing, loudness, spacing and safe areas are computed. Spend your effort on which moments are funny.
 
-Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping, trimming or a watermark removed. find_moment {path} gives the usable start and end of a long template.
+Finding a single meme with no video plan: search_memes, then fetch_meme {id, dest_dir}, then preview_meme {path} to check it, then prepare_meme if it needs keying, cropping or trimming.
 
 Match memes to the audience of the video, not to a default culture. Index entries describe a meme, but unless a video is pinned or confirmed it comes from a YouTube search and can be the wrong one, so always look. Pass on the credits. Fewer, better-timed memes are funnier.`;
 
@@ -205,7 +204,7 @@ export function createServer(): McpServer {
     {
       title: 'Prepare meme for editing',
       description:
-        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto") and crop to the subject (crop:"subject"), remove a watermark (delogo), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
+        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto") and crop to the subject (crop:"subject"), blur a box (delogo), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
       inputSchema: {
         input: z.string().describe('Path to a local file (e.g. the path returned by fetch_meme).'),
         output: z.string().optional().describe('Output path. Default: next to the input with a suffix, or in the grep-meme cache if the input is a cached file.'),
@@ -220,9 +219,9 @@ export function createServer(): McpServer {
         label: z.string().max(80).optional().describe('Words drawn on the picture, white with a black outline, in any script.'),
         label_at: z.enum(['top', 'bottom']).optional().describe('Default bottom.'),
         delogo: z
-          .union([z.literal('auto'), z.object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })])
+          .object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
           .optional()
-          .describe('Remove a burned-in watermark: "auto" finds a static overlay on moving footage; or give the box in source pixels (find it with preview_meme on the local file).'),
+          .describe('Blur a box of the picture into its surroundings, in source pixels, e.g. a channel logo that covers the joke. Find it with preview_meme on the local file and look at the result.'),
         crop: z.enum(['subject']).optional().describe('"subject": after keying, crop to the subject instead of keeping the whole, mostly empty, green-screen frame.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
@@ -267,39 +266,6 @@ export function createServer(): McpServer {
           fadeOut: a.fade_out,
         });
         return json({ path: r.path, format: r.format, ...(r.keyColor ? { key_color: r.keyColor } : {}), duration: r.info.duration, size: `${r.info.width}x${r.info.height}`, has_alpha: r.info.hasAlpha, has_audio: r.info.hasAudio, bytes: r.info.sizeBytes, notes: r.notes });
-      } catch (e) {
-        return fail(e);
-      }
-    },
-  );
-
-  server.registerTool(
-    'find_moment',
-    {
-      title: 'Find the usable moment in a meme clip',
-      description:
-        'Meme templates are often 10-60 s with title cards, long speech and promo end cards. Analyse a local clip (e.g. the path from fetch_meme) and return the best short moments as {start, end, score, reason}, from loudness/onsets, on-screen motion, scene cuts and static title/end cards. Give cue (a word heard in the moment, e.g. "wow") to locate it by speech when a whisper CLI is installed. Pass the chosen start/end to prepare_meme.',
-      inputSchema: {
-        path: z.string().describe('Local video or audio file.'),
-        cue: z.string().optional().describe('A word or short phrase spoken in the wanted moment.'),
-        language: z.string().optional().describe('Speech language for cue (ISO 639-1). Default: "en" for Latin-script cues.'),
-        max: z.number().int().min(1).max(10).optional().describe('How many candidates (default 3).'),
-        max_length: z.number().min(0.5).max(30).optional().describe('Longest moment to propose in seconds (default 6).'),
-      },
-      annotations: { readOnlyHint: true },
-    },
-    async (a) => {
-      try {
-        const r = await findMoment({ path: a.path, cue: a.cue, language: a.language, max: a.max, maxLength: a.max_length });
-        return json({
-          path: r.path,
-          duration: r.duration,
-          candidates: r.candidates,
-          scene_cuts: r.cuts,
-          static_stretches: r.still,
-          ...(r.notes.length ? { notes: r.notes } : {}),
-          next: r.candidates[0] ? `prepare_meme {input: "${r.path}", start: ${r.candidates[0].start}, end: ${r.candidates[0].end}}` : undefined,
-        });
       } catch (e) {
         return fail(e);
       }

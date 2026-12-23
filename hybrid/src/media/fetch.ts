@@ -7,7 +7,7 @@ import { recall, remember } from '../store.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
 import { rejectionCount } from '../memory.ts';
 import { download, extOf, hash, localPath, log, slugify } from '../util.ts';
-import { runYtdlp } from './bin.ts';
+import { runYtdlp, sweep } from './bin.ts';
 import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
 import { probe, type ProbeInfo } from './probe.ts';
 
@@ -196,7 +196,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
       end: o.end ?? (o.start === undefined || (r?.end ?? Infinity) > o.start ? r?.end : undefined),
     };
   };
-  ensureDir(paths.media);
+  sweep(ensureDir(paths.media), (n) => /^\..+\.(partial\.\w+|part)$|\.raw-/.test(n));
 
   // A meme whose video was rejected gets a new cache slot, or the wrong download would come straight back.
   const rejected = meme.recipe ? rejectionCount(meme.id) : 0;
@@ -321,6 +321,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   // A media extension in the given name is replaced by the real format's ("x.mp4" for a webm → "x.webm");
   // anything else after a dot is part of the name ("chi.v2" → "chi.v2.mp4").
   const [fileStem, fileExt] = o.filename ? safeFileName(o.filename) : [slugify(title, 40), ''];
+  if (o.filename && /[\\/]/.test(o.filename)) notes.push(`saved as "${fileStem}": a filename can't name a folder, use dest_dir for that`);
   const stem = fileExt && !DIRECT_EXT.has(fileExt.slice(1).toLowerCase()) ? fileStem + fileExt : fileStem;
   if (o.destDir) {
     const dir = ensureDir(resolve(o.destDir));

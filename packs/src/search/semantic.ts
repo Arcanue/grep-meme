@@ -104,9 +104,11 @@ export class SemanticIndex {
     })();
     const ready = this.ready;
     // Don't memoise a failure: the next search may find the model loadable again.
-    void ready.then((ok) => {
-      if (!ok && this.ready === ready) this.ready = undefined;
-    });
+    const forget = () => {
+      if (this.ready === ready) this.ready = undefined;
+    };
+    // The caller gets the error; here it only must not end the process as an unhandled rejection.
+    void ready.then((ok) => void (ok || forget()), forget);
     return ready;
   }
 

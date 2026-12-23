@@ -20,9 +20,9 @@ async function templates() {
   const res = await getJson<{ success: boolean; data?: { memes?: ImgflipMeme[] } }>('https://api.imgflip.com/get_memes');
   const memes = res.data?.memes ?? [];
   const mini = new MiniSearch({ fields: ['name'], storeFields: [], searchOptions: {
-    // Fuzzy/prefix only for longer words: with fuzzy on every term, "chi" matched "child".
-    fuzzy: (term: string) => (term.length >= 5 ? 0.2 : false),
-    prefix: (term: string) => term.length >= 4,
+    // Very short words match too much. What only looks alike ("chi", "child") goes last in mergeResults.
+    fuzzy: (term: string) => (term.length >= 4 ? 0.25 : false),
+    prefix: (term: string) => term.length >= 3,
   } });
   mini.addAll(memes.map((m) => ({ id: m.id, name: m.name })));
   cache = { at: Date.now(), memes, mini };

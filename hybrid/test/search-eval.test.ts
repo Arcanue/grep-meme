@@ -72,6 +72,18 @@ test('hybrid search retrieves the right meme for vibe queries', { skip: !setting
   assert.ok(r.hit3 >= EVAL.length - 2, `hit@3 ${r.hit3}`);
 });
 
+test('live results that share a word do not push the right meme out of the list', { skip: !settings.semantic && 'semantic disabled', timeout: 600_000 }, async () => {
+  const { mergeResults } = await import('../src/engine.ts');
+  const missing: string[] = [];
+  for (const [q, want] of EVAL) {
+    const word = q.split(' ').at(-1)!;
+    const live = ['youtube', 'myinstants'].map((source) => Array.from({ length: 8 }, (_, i) => ({ id: `${source}:${i}`, source, kind: 'clip', title: `${word} compilation ${i}`, tags: [], media: [] }) as never));
+    const shown = mergeResults(await getLocalSearch().search({ query: q, limit: 12 } as never, 'hybrid'), live, 12, q).map((r) => r.id.replace('index:', ''));
+    if (!shown.some((id) => want.includes(id))) missing.push(q);
+  }
+  assert.ok(missing.length <= 1, missing.join(', '));
+});
+
 test('keyword search nails direct quotes', async () => {
   const s = getLocalSearch();
   for (const [q, want] of EVAL.slice(-4)) {

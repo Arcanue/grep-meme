@@ -4,7 +4,7 @@
  */
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -465,5 +465,45 @@ describe('robustness (review fixes)', () => {
     assert.equal(r.downloaded_files, 1);
     assert.ok(existsSync(lib.filePath(p, ding.files[0]!.path)));
     await lib.removePack('lazyitems');
+  });
+
+  /** A process id that belonged to a program which has ended. */
+  const deadPid = async () => (await import('node:child_process')).spawnSync(process.execPath, ['-e', '']).pid;
+
+  test('cleaning up leaves the install of a running program alone, however long it takes', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const libDir = join(process.env.GREP_MEME_HOME!, 'packs');
+    const [running, dead] = [`.tmp-${process.pid}-aaaaaa`, `.tmp-${await deadPid()}-bbbbbb`];
+    const old = new Date(Date.now() - 5 * 3600_000);
+    for (const n of [running, dead]) {
+      mkdirSync(join(libDir, n, 'stage'), { recursive: true });
+      utimesSync(join(libDir, n), old, old);
+    }
+    execFileSync(process.execPath, [join(ROOT, 'src', 'cli.ts'), 'list'], { env: process.env, stdio: 'pipe' });
+    assert.deepEqual([existsSync(join(libDir, running)), existsSync(join(libDir, dead))], [true, false]);
+    rmSync(join(libDir, running), { recursive: true });
+  });
+
+  test('an install whose folder was damaged keeps the pack that is there', async () => {
+    const libDir = join(process.env.GREP_MEME_HOME!, 'packs');
+    await lib.removePack('starter');
+    await lib.installPack(STARTER, { lazy: true, onProgress: () => {} });
+    const damage = (m: string) => {
+      if (!/\d+\/\d+ files/.test(m)) return;
+      for (const n of readdirSync(libDir).filter((x) => x.startsWith('.tmp-'))) rmSync(join(libDir, n, 'stage', 'pack.json'), { force: true });
+    };
+    await assert.rejects(lib.installPack(STARTER, { force: true, onProgress: damage }), /nothing was changed/);
+    assert.ok(existsSync(join(libDir, 'starter', 'pack.json')));
+    assert.ok(lib.getInstalled('starter'));
+  });
+
+  test('the lock of a crashed program does not hold up the next one', async () => {
+    const lock = join(process.env.GREP_MEME_HOME!, 'packs', '.lock-starter');
+    mkdirSync(lock);
+    writeFileSync(join(lock, 'pid'), String(await deadPid()));
+    const t = Date.now();
+    await lib.installPack(STARTER, { force: true, onProgress: () => {} });
+    assert.ok(Date.now() - t < 20_000);
+    assert.equal(existsSync(lock), false);
   });
 });
