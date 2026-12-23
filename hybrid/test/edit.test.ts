@@ -420,3 +420,35 @@ test('ending on a clip leaves no flash of the film behind it', () => {
     assert.equal(end!.mode, 'insert');
   }
 });
+
+test('a video can open and close on a meme, in every style', () => {
+  for (const style of ['dry', 'balanced', 'chaotic', 'narrated'] as const) {
+    const p = plan([beat({ id: 'end', place: 'ending', asset: asset({ id: 'pack:p/z', duration: 7 }) }), beat({ id: 'mid', role: 'zoom', onLine: 2 }), beat({ id: 'start', place: 'opening', asset: asset() })], { style });
+    p.video.cuts = [0.2, 1.9, 19.9];
+    const t = compile(p);
+    assert.deepEqual(t.issues, [], style);
+    assert.deepEqual(t.items.map((i) => i.beat), ['start', 'mid', 'end']);
+    const [start, mid, end] = t.items;
+    assert.deepEqual([start!.at, start!.hold, start!.mode, start!.hasAudio], [0, 2, 'insert', true]);
+    near(mid!.at, 6);
+    assert.deepEqual([end!.at, end!.hold, end!.mode, end!.hasAudio, t.total], [22, 7, 'insert', true, 29]);
+    assert.equal(momentsOf(p), 1, 'the opening and the ending come on top');
+  }
+});
+
+test('an opening plays before a clip on the first line, an ending after a clip on the last one', () => {
+  const p = plan([beat({ id: 'z', place: 'ending', asset: asset({ id: 'a' }) }), beat({ id: 'y', at: 20, asset: asset({ id: 'b' }) }), beat({ id: 'b', at: 0, asset: asset({ id: 'c' }) }), beat({ id: 'a', place: 'opening', asset: asset({ id: 'd' }) })]);
+  assert.deepEqual(compile(p).items.map((i) => i.beat), ['a', 'b', 'y', 'z']);
+});
+
+test('one opening and one ending, and only as a cutaway', () => {
+  const messages = (beats: Beat[]) => compile(plan(beats)).issues.filter((i) => i.level === 'error').map((i) => i.message).join(' ');
+  assert.match(messages([beat({ id: 'a', place: 'opening', asset: asset() }), beat({ id: 'b', place: 'opening', asset: asset({ id: 'b' }) })]), /already has another opening/);
+  assert.match(messages([beat({ id: 'a', place: 'ending', role: 'sound', asset: asset() })]), /Only a cutaway/);
+});
+
+test('an ending stays at the end when the film gets longer', () => {
+  const p = plan([beat({ id: 'z', place: 'ending', asset: asset() })]);
+  p.video.canvas = { ...canvas, duration: 31 };
+  assert.equal(compile(p).items[0]!.at, 31);
+});

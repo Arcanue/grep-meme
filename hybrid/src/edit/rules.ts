@@ -61,6 +61,9 @@ export const ROLE_KINDS: Record<Role, Kind[]> = {
 /** Under a voice that keeps going, a silent picture fills the screen as well as a clip does. */
 export const kindsFor = (role: Role, style: Style): Kind[] => (style === 'narrated' && role === 'cutaway' ? ['clip', 'image', 'gif'] : ROLE_KINDS[role]);
 
+/** A clip that opens or closes the video has the screen to itself, so it may run longer. */
+export const PLACE_HOLD_MAX = 10;
+
 /** Good enough for a sponsored or brand video. The user answers for files they supply themselves. */
 export function isCleared(rights: string): boolean {
   return rights === 'user-supplied' || RIGHTS.indexOf(rights) >= RIGHTS.indexOf('creator-contributed');

@@ -60,7 +60,13 @@ Then give each beat the lightest role that works:
 | `overlay` | sticker, GIF or cut-out picture on top | a comment while the talk goes on |
 | `cutaway` | a clip fills the screen | the one or two biggest laughs |
 
-Vary them. A `zoom` and a `sound` on the same word count as one moment, and that is the cheapest strong joke there is. End on a cutaway, never two in a row. (In style narrated, overlays carry most of it and two cutaways in a row are fine.)
+Vary them. A `zoom` and a `sound` on the same word count as one moment, and that is the cheapest strong joke there is. Never two cutaways in a row. (In style narrated, overlays carry most of it and two cutaways in a row are fine.)
+
+The first and the last clip can be memes too. Give a cutaway `place: "opening"` or `place: "ending"` instead of a line. It plays in full, with its sound, and doesn't count towards the number of memes.
+
+- **Opening:** only when it sets up what the video is about, or asks the question the video answers. People decide in the first seconds whether to stay, so keep it to one to three seconds. A random funny clip in front delays the video.
+- **Ending:** the best reaction to the whole story, and the strongest clip you have. Nothing comes after it.
+- Skip either one if the film already opens or closes well. They should not be the same meme, unless the repeat is the joke.
 
 ### 3. Cast: `cast_memes {dir, beats}`
 

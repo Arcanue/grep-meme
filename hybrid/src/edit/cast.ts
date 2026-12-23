@@ -11,11 +11,12 @@ import { budget, holdFor, isCleared, kindsFor } from './rules.ts';
 import { sheet, type Cell } from './sheet.ts';
 import { clock, wordTime } from './transcript.ts';
 import { momentsOf } from './place.ts';
-import type { Beat, Candidate, MemePlan, Position, Role } from './types.ts';
+import type { Beat, Candidate, MemePlan, Place, Position, Role } from './types.ts';
 
 export interface BeatInput {
   id?: string;
   role: Role;
+  place?: Place;
   after_line?: number;
   on_line?: number;
   on_word?: string;
@@ -51,8 +52,12 @@ export function rightsLabel(r: MemeResult): string {
 }
 
 function toBeat(input: BeatInput, plan: MemePlan, id: string): Beat {
-  const anchors = [input.after_line, input.on_line, input.at].filter((x) => x !== undefined);
-  if (anchors.length !== 1) throw new Error(`Beat ${id}: give exactly one of after_line, on_line or at.`);
+  const anchors = [input.place, input.after_line, input.on_line, input.at].filter((x) => x !== undefined);
+  if (anchors.length !== 1) throw new Error(`Beat ${id}: give exactly one of place, after_line, on_line or at.`);
+  if (input.place && input.role !== 'cutaway') throw new Error(`Beat ${id}: the ${input.place} is a clip that fills the screen, so its role is cutaway.`);
+  if (input.place && (input.offset || input.mode === 'over')) throw new Error(`Beat ${id}: the ${input.place} plays before or after the film, so it takes no offset and no mode "over".`);
+  const taken = input.place && plan.beats.find((b) => b.place === input.place && b.id !== id);
+  if (taken) throw new Error(`Beat ${id}: ${taken.id} is already the ${input.place}. Remove it, or send this one with its id.`);
   const n = input.after_line ?? input.on_line;
   const line = n !== undefined ? plan.video.lines.find((l) => l.n === n) : undefined;
   if (n !== undefined && !line) throw new Error(`Beat ${id}: there is no line ${n}. Lines run from 1 to ${plan.video.lines.length}.`);
@@ -64,6 +69,7 @@ function toBeat(input: BeatInput, plan: MemePlan, id: string): Beat {
   return {
     id,
     role: input.role,
+    ...(input.place ? { place: input.place } : {}),
     ...(input.after_line !== undefined ? { afterLine: input.after_line } : {}),
     ...(input.on_line !== undefined ? { onLine: input.on_line } : {}),
     ...(input.on_word ? { onWord: input.on_word } : {}),
@@ -152,7 +158,7 @@ function playable(r: MemeResult, beat: Beat): boolean {
 }
 
 async function poolFor(beat: Beat, plan: MemePlan, sources: SourceName[] | undefined, errors: Set<string>): Promise<MemeResult[]> {
-  const kinds = beat.kinds ?? kindsFor(beat.role, plan.style);
+  const kinds = beat.kinds ?? kindsFor(beat.role, beat.place ? 'balanced' : plan.style);
   const commercial = plan.purpose === 'commercial';
   const allowed = commercial ? CLEARABLE.filter((s) => !sources?.length || sources.includes(s)) : sources;
   const byId = new Map<string, MemeResult>();
@@ -201,7 +207,7 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
   const errors = new Set<string>();
   const pools = await mapLimit(cast, 3, async (beat) => {
     if (kept.has(beat)) return [] as Scored[];
-    if (!(beat.kinds ?? kindsFor(beat.role, plan.style)).length) return [] as Scored[];
+    if (!(beat.kinds ?? kindsFor(beat.role, beat.place ? 'balanced' : plan.style)).length) return [] as Scored[];
     const pool = await poolFor(beat, plan, o.sources, errors);
     const fit = await fits(beat, pool);
     return pool.map((r, i) => judge(r, fit[i]!, beat, plan, project)).sort((a, b) => b.score - a.score);
@@ -300,7 +306,7 @@ export function describeCast(o: { plan: MemePlan; cast: Beat[]; rows: string[]; 
     return text.slice(Math.max(0, i - 20), i + 40);
   };
   for (const b of o.cast) {
-    const anchor = b.at !== undefined ? `at ${clock(b.at)}` : b.afterLine ? `after line ${b.afterLine}` : `on line ${b.onLine}${b.onWord ? `, on "${b.onWord}"` : ''}`;
+    const anchor = b.place ? `the ${b.place} of the video` : b.at !== undefined ? `at ${clock(b.at)}` : b.afterLine ? `after line ${b.afterLine}` : `on line ${b.onLine}${b.onWord ? `, on "${b.onWord}"` : ''}`;
     out.push(`${b.id} · ${b.role} · ${anchor}${b.anchorText ? ` ("${quote(b)}")` : ''}`);
     if (b.asset) {
       out.push(`  Moved. Keeps "${b.asset.title}"${b.asset.confirmed ? ', confirmed' : ''}.`);
@@ -312,7 +318,7 @@ export function describeCast(o: { plan: MemePlan; cast: Beat[]; rows: string[]; 
   }
   const m = momentsOf(o.plan);
   const b = budget(o.plan.video.canvas.duration, o.plan.style);
-  out.push('', `The plan now has ${m} meme moment(s); ${o.plan.style} style suits ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} at this length.${m > b.max ? ' Cut the weakest ones.' : ''}`);
+  out.push('', `The plan now has ${m} meme moment(s); ${o.plan.style} style suits ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} at this length.${m > b.max ? ' Cut the weakest ones.' : ''}${o.plan.beats.some((x) => x.place) ? ' The opening and the ending do not count.' : ''}`);
   if (o.hasImage) out.push(`Image: one row per beat (${o.rows.join(', ')}), candidates left to right in the order of their letters. Sounds from packs show a waveform; grey means no picture.`);
   for (const e of o.errors) out.push(`Note: ${e}`);
   return out.join('\n');
