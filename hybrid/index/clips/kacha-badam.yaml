@@ -18,7 +18,10 @@ origin:
   type: viral
   year: 2022
 source:
+  url: https://www.youtube.com/watch?v=o3Fzmb_Rplg
   search: kacha badam original meme
   max_duration: 40
+  start: 15.2
+  end: 23.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -18,7 +18,10 @@ origin:
   name: Munna Bhai M.B.B.S.
   year: 2003
 source:
+  url: https://www.youtube.com/watch?v=Y4pX1602cBk
   search: tension lene ka nahi sirf dene ka meme template
   max_duration: 30
+  start: 0.3
+  end: 3.2
 added_by: grep-meme maintainers
 added_at: 2026-12-14

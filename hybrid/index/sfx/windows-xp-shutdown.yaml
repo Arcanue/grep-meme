@@ -15,7 +15,10 @@ origin:
   type: other
   name: Windows XP
 source:
+  url: https://www.youtube.com/watch?v=Gb2jGy76v0Y
   search: windows xp shutdown sound
   max_duration: 10
+  start: 0.05
+  end: 2.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

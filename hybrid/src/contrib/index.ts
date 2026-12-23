@@ -4,7 +4,7 @@ import { stringify } from 'yaml';
 import { USER_AGENT, ensureDir, paths } from '../config.ts';
 import { directPicture, loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
 import { IndexEntrySchema, KIND_DIRS, type IndexEntry, type IndexEntryInput } from '../index/schema.ts';
-import { scoreCandidate, weakTitle, ytSearchDeep } from '../providers/youtube.ts';
+import { scoreCandidate, weakTitle, whyFailed, ytSearchDeep } from '../providers/youtube.ts';
 import { mapLimit, overlap, slugify } from '../util.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
 import { allConfirmed, type ConfirmedPick } from '../memory.ts';
@@ -13,7 +13,7 @@ export interface AddResult {
   file: string;
   entry: IndexEntry;
   duplicates: { id: string; title: string; why: string }[];
-  verification?: { ok: boolean; detail: string };
+  verification?: LinkCheck;
   next: string;
 }
 
@@ -54,8 +54,11 @@ export function findDuplicates(entry: IndexEntry, existing: IndexEntry[]): AddRe
   return dups;
 }
 
+/** `unchecked`: neither good nor bad, because this computer could not get an answer about the video. */
+export type LinkCheck = { ok: boolean; unchecked?: true; detail: string };
+
 /** Check that an entry's source still yields media: pinned URL exists, or search returns a short candidate. */
-export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; detail: string }> {
+export async function verifySource(entry: IndexEntry): Promise<LinkCheck> {
   try {
     if (directPicture(entry)) {
       const r = await fetch(entry.source.url!, { method: 'HEAD', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(20_000) });
@@ -65,8 +68,16 @@ export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; de
     if (entry.source.url) {
       const bin = await findYtdlp();
       const r = await run(bin, [...ytdlpBaseArgs(), '--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], { timeoutMs: 60_000 });
-      if (r.code === 0) return { ok: true, detail: `url ok: ${r.stdout.trim().slice(0, 120)}` };
-      if (!entry.source.search) return { ok: false, detail: `url failed: ${r.stderr.trim().split('\n').at(-1)}` };
+      if (r.code === 0) {
+        const length = Number.parseFloat(r.stdout);
+        if (Math.max(entry.source.start ?? 0, (entry.source.end ?? 0) - 0.5) > length) return { ok: false, detail: `pinned window ends at ${entry.source.end}s, but the video is ${length}s long` };
+        return { ok: true, detail: `url ok: ${r.stdout.trim().slice(0, 120)}` };
+      }
+      const why = r.stderr.trim().split('\n').at(-1) ?? '';
+      const kind = whyFailed(why);
+      if (kind === 'gone') return { ok: false, detail: `the pinned video is gone, pin another one: ${why.slice(0, 160)}` };
+      if (kind === 'unknown' && !entry.source.search) return { ok: false, detail: `url failed: ${why}` };
+      return { ok: false, unchecked: true, detail: `the pin could not be checked from here: ${why.slice(0, 160)}` };
     }
     const max = entry.source.max_duration ?? (entry.kind === 'sfx' ? 30 : 90);
     const c = await ytSearchDeep(entry.source.search!, max);
@@ -79,7 +90,8 @@ export async function verifySource(entry: IndexEntry): Promise<{ ok: boolean; de
       detail: `${c.length} candidates ≤${max}s; picks: "${best.title}" (${best.duration ?? '?'}s)${weakTitle(entry, best.title) ? ' — WEAK MATCH, refine the search query' : ''}`,
     };
   } catch (e) {
-    return { ok: false, detail: (e as Error).message };
+    const detail = (e as Error).message;
+    return { ok: false, ...(whyFailed(detail) === 'not-now' ? { unchecked: true as const } : {}), detail };
   }
 }
 
@@ -187,6 +199,8 @@ export function validateDir(dir: string): ValidateReport {
     if (seen.has(entry.id)) errors.push({ file: rel, message: `duplicate id "${entry.id}" (also in ${seen.get(entry.id)})` });
     seen.set(entry.id, rel);
     if (!entry.source.search && entry.source.url && !directPicture(entry)) warnings.push({ file: rel, message: 'pinned url without a search fallback — add source.search so link rot can self-heal' });
+    if (entry.source.start !== undefined && !entry.source.url) warnings.push({ file: rel, message: 'start/end without a pinned url: they only apply to one video' });
+    if (!entry.source.url) warnings.push({ file: rel, message: 'no pinned video: the search can fetch the wrong upload' });
     entries.push({ e: entry, file: rel });
   }
   for (let i = 0; i < entries.length; i++) {
@@ -198,7 +212,7 @@ export function validateDir(dir: string): ValidateReport {
   return { files: files.length, valid: entries.length, errors, warnings };
 }
 
-export async function checkLinks(dir: string, opts: { concurrency?: number; only?: string[] } = {}): Promise<{ id: string; file: string; ok: boolean; detail: string }[]> {
+export async function checkLinks(dir: string, opts: { concurrency?: number; only?: string[] } = {}): Promise<({ id: string; file: string } & LinkCheck)[]> {
   const files = walkYaml(dir).filter((f) => !opts.only?.length || opts.only.some((o) => f.endsWith(o) || f.includes(o)));
   const entries = files.map((f) => ({ f, e: parseEntryFile(f).entry })).filter((x): x is { f: string; e: IndexEntry } => !!x.e);
   return mapLimit(entries, opts.concurrency ?? 4, async ({ f, e }) => {

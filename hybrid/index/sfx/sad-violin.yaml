@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: music
 source:
+  url: https://www.youtube.com/watch?v=FJslD0llVHk
   search: sad violin meme sound effect
   max_duration: 20
+  start: 0
+  end: 4.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

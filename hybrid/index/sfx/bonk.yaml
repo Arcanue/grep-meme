@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=hjSBFq57UHI
   search: bonk sound effect
   max_duration: 5
+  start: 0.65
+  end: 1.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

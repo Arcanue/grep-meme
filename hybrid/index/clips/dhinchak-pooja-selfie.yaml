@@ -18,7 +18,10 @@ origin:
   type: viral
   year: 2017
 source:
+  url: https://www.youtube.com/watch?v=frw6uu3nonQ
   search: selfie maine le li aaj dhinchak pooja meme
   max_duration: 40
+  start: 10.5
+  end: 17
 added_by: grep-meme maintainers
 added_at: 2026-12-14

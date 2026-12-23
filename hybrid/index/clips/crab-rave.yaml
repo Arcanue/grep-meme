@@ -16,7 +16,10 @@ origin:
   name: Crab Rave — Noisestorm
   year: 2018
 source:
+  url: https://www.youtube.com/watch?v=H5hqad4fmRg
   search: crab rave meme short
   max_duration: 30
+  start: 0
+  end: 10
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -81,6 +81,8 @@ export interface Asset {
   sourceUrl?: string;
   /** Window used from the source, in source seconds. */
   trim: { start: number; end: number };
+  /** The download it was cut from and the part of the source that holds, so another label or fit needs no new one. */
+  source?: { file: string; start?: number; end?: number };
   duration: number;
   width?: number;
   height?: number;

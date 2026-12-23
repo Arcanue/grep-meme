@@ -16,7 +16,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=lg5WKsVnEA4
   search: noice michael rosen meme
   max_duration: 15
+  start: 5.6
+  end: 7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

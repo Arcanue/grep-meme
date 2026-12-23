@@ -13,7 +13,10 @@ origin:
   type: other
   name: Discord
 source:
+  url: https://www.youtube.com/watch?v=rIPq9Fl5r44
   search: discord notification sound effect
   max_duration: 5
+  start: 0.55
+  end: 1.2
 added_by: grep-meme maintainers
 added_at: 2026-12-14

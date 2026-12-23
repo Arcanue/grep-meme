@@ -17,8 +17,11 @@ origin:
   type: anime
   name: JoJo's Bizarre Adventure
 source:
+  url: https://www.youtube.com/watch?v=n5yE2AN0Dnw
   search: to be continued meme green screen
   max_duration: 20
+  start: 0
+  end: 9
   green_screen: true
 added_by: grep-meme maintainers
 added_at: 2026-12-14

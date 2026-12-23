@@ -18,7 +18,10 @@ origin:
   name: Gangs of Wasseypur
   year: 2012
 source:
+  url: https://www.youtube.com/watch?v=n8oyCCPloyw
   search: keh ke lenge gangs of wasseypur meme template
   max_duration: 30
+  start: 0
+  end: 5.3
 added_by: grep-meme maintainers
 added_at: 2026-12-14

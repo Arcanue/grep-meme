@@ -16,7 +16,10 @@ origin:
   type: tv
   name: SpongeBob SquarePants
 source:
+  url: https://www.youtube.com/watch?v=S3wsCRJVUyg
   search: a few moments later spongebob meme
   max_duration: 15
+  start: 0
+  end: 1.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

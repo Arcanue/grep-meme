@@ -18,7 +18,10 @@ origin:
   type: tv
   name: Curb Your Enthusiasm
 source:
+  url: https://www.youtube.com/watch?v=eltFloFB0gM
   search: directed by robert b weide meme template
   max_duration: 20
+  start: 0.7
+  end: 3.9
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -18,7 +18,10 @@ origin:
   type: anime
   name: JoJo's Bizarre Adventure
 source:
+  url: https://www.youtube.com/watch?v=sWk9qsxEWKg
   search: za warudo time stop sound effect
   max_duration: 15
+  start: 0
+  end: 4.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

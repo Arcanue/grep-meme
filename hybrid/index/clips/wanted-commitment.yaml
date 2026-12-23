@@ -18,7 +18,10 @@ origin:
   name: Wanted
   year: 2009
 source:
+  url: https://www.youtube.com/watch?v=C96ZrJfn9jo
   search: ek baar jo maine commitment kar di meme template
   max_duration: 30
+  start: 0
+  end: 7.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

@@ -14,7 +14,10 @@ origin:
   type: viral
   year: 2023
 source:
+  url: https://www.youtube.com/watch?v=b3rNUhDqciM
   search: sad hamster meme template
   max_duration: 30
+  start: 0.5
+  end: 8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

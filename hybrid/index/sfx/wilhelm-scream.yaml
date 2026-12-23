@@ -14,7 +14,10 @@ region: GLOBAL
 origin:
   type: film
 source:
+  url: https://www.youtube.com/watch?v=r6JK-gRELI0
   search: wilhelm scream sound effect
   max_duration: 5
+  start: 0.15
+  end: 1.3
 added_by: grep-meme maintainers
 added_at: 2026-12-14

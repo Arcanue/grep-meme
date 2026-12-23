@@ -14,7 +14,10 @@ region: GLOBAL
 origin:
   type: anime
 source:
+  url: https://www.youtube.com/watch?v=BnTdfA5aTpY
   search: anime wow sound effect
   max_duration: 5
+  start: 0.25
+  end: 2.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

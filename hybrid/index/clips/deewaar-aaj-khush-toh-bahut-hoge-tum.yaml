@@ -19,7 +19,10 @@ origin:
   name: Deewaar
   year: 1975
 source:
+  url: https://www.youtube.com/watch?v=9kss2D3Ydl4
   search: deewar famous scene aaj khush to bahut hoge tum
   max_duration: 180
+  start: 286.5
+  end: 289.3
 added_by: grep-meme maintainers
 added_at: 2026-12-14

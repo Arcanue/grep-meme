@@ -18,7 +18,10 @@ origin:
   name: Džanum — Teya Dora
   year: 2023
 source:
+  url: https://www.youtube.com/watch?v=xhvEmb8LvE0
   search: moye moye meme template
   max_duration: 30
+  start: 0
+  end: 8.7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

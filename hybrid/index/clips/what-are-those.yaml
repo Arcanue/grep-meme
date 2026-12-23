@@ -14,7 +14,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=HNtz05bhI1k
   search: what are those meme original
   max_duration: 20
+  start: 1.4
+  end: 3.4
 added_by: grep-meme maintainers
 added_at: 2026-12-14

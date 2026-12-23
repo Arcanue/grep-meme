@@ -17,7 +17,10 @@ origin:
   name: Shaktimaan
   year: 1997
 source:
+  url: https://www.youtube.com/watch?v=mqcP2vjebbo
   search: shaktimaan theme sound effect
   max_duration: 40
+  start: 0
+  end: 11.5
 added_by: grep-meme maintainers
 added_at: 2026-12-14

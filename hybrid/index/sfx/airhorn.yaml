@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=8rD4SahqFa4
   search: mlg air horn sound effect
   max_duration: 10
+  start: 0.05
+  end: 0.9
 added_by: grep-meme maintainers
 added_at: 2026-12-14

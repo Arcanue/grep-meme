@@ -16,7 +16,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=1VSVD3-PBqA
   search: record scratch freeze frame you are probably wondering how i got here meme
   max_duration: 20
+  start: 3.6
+  end: 9.8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

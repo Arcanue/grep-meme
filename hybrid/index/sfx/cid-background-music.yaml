@@ -16,7 +16,10 @@ origin:
   name: CID
   year: 1998
 source:
+  url: https://www.youtube.com/watch?v=f6sE5ZgUKRs
   search: cid background music sound effect
   max_duration: 40
+  start: 0.3
+  end: 10
 added_by: grep-meme maintainers
 added_at: 2026-12-14

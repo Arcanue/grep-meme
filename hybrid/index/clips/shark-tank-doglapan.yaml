@@ -17,7 +17,10 @@ origin:
   name: Shark Tank India
   year: 2021
 source:
+  url: https://www.youtube.com/watch?v=cWVfZZyzWNI
   search: ye sab doglapan hai meme template
   max_duration: 30
+  start: 0
+  end: 0.95
 added_by: grep-meme maintainers
 added_at: 2026-12-14

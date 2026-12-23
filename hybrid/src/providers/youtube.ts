@@ -3,7 +3,7 @@ import { ensureDir, paths } from '../config.ts';
 import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceRecipe } from '../types.ts';
 import { log, overlap } from '../util.ts';
-import { confirmedPick, isRejected, writeJsonAtomic } from '../memory.ts';
+import { confirmedPick, isRejected, videoKey, writeJsonAtomic } from '../memory.ts';
 
 export interface YtCandidate {
   id: string;
@@ -57,7 +57,26 @@ export function scoreCandidate(c: YtCandidate, intent: { title: string; quote?: 
   return s;
 }
 
-type ResolvedCache = Record<string, { url: string; title: string; duration?: number; at: string }>;
+/** `insteadOf` is the pinned video this one stands in for, because YouTube says the pin is gone. */
+type ResolvedCache = Record<string, { url: string; title: string; duration?: number; at: string; insteadOf?: string }>;
+
+/** How long a stand-in is used before the pinned video is tried again. */
+const STAND_IN_DAYS = 7;
+
+const NOT_NOW =
+  /not a bot|too many requests|rate.?limit|try again later|HTTP Error (429|5\d\d)|timed out|urlopen error|unable to download (webpage|api page)|name resolution|getaddrinfo|network is unreachable|connection (refused|reset|aborted)/i;
+const NOT_HERE = /in your (country|region)|from your location|geo.?restrict|confirm your age|age.?restricted/i;
+const GONE = /video unavailable|not available|no longer available|private video|removed|terminated|does not exist|members.only/i;
+
+/**
+ * Why yt-dlp could not get a video. `not-now` says nothing about the video: YouTube limits this computer or
+ * the connection failed. `not-here` is a video this computer can never get (country or age limit).
+ */
+export function whyFailed(message: string): 'not-now' | 'not-here' | 'gone' | 'unknown' {
+  if (NOT_NOW.test(message)) return 'not-now';
+  if (NOT_HERE.test(message)) return 'not-here';
+  return GONE.test(message) ? 'gone' : 'unknown';
+}
 
 function readResolved(): ResolvedCache {
   try {
@@ -79,50 +98,71 @@ export function forgetResolved(key: string): void {
   updateResolved((all) => delete all[key]);
 }
 
+export function rememberResolved(key: string, r: Resolution): void {
+  updateResolved((all) => {
+    all[key] = { url: r.url, title: r.title ?? r.url, duration: r.duration, at: new Date().toISOString(), ...(r.insteadOf ? { insteadOf: r.insteadOf } : {}) };
+  });
+}
+
 /** True when the chosen video's title shares little with the meme's title, quote, aliases or main tags. */
 export function weakTitle(intent: { title: string; quote?: string; tags?: string[]; aliases?: string[] }, found: string): boolean {
   const names = [intent.title, intent.quote, ...(intent.aliases ?? []), (intent.tags ?? []).slice(0, 2).join(' ')].filter((t): t is string => !!t);
   return Math.max(0, ...names.map((t) => overlap(t, found))) < 0.34;
 }
 
-type Resolution = { url: string; title?: string; duration?: number; via: 'pinned' | 'confirmed' | 'cached' | 'search' };
+/** Start and end only mean something together with the video they were measured in, so they travel with its url. */
+export type Resolution = {
+  url: string;
+  title?: string;
+  duration?: number;
+  start?: number;
+  end?: number;
+  via: 'confirmed' | 'pinned' | 'cached' | 'search';
+  /** The pinned video this one stands in for. */
+  insteadOf?: string;
+};
 
-/** The video a recipe points at, if that is already known without searching. */
-export function knownResolution(key: string, recipe: SourceRecipe): Resolution | undefined {
-  if (recipe.url && !(recipe.search && isRejected(key, recipe.url))) return { url: recipe.url, via: 'pinned' };
+const listed = (urls: string[], url: string) => urls.some((u) => videoKey(u) === videoKey(url));
+
+/** The video a recipe points at, if that is already known without searching. `skip` holds videos that just failed. */
+export function knownResolution(key: string, recipe: SourceRecipe, skip: string[] = []): Resolution | undefined {
   const known = confirmedPick(key);
-  if (known) return { url: known.url, title: known.title, via: 'confirmed' };
-  const hit = readResolved()[key];
-  return hit && !isRejected(key, hit.url) ? { ...hit, via: 'cached' } : undefined;
+  if (known && !listed(skip, known.url)) return { url: known.url, title: known.title, start: known.start, end: known.end, via: 'confirmed' };
+  const cached = readResolved()[key];
+  const hit = cached && !isRejected(key, cached.url) && !listed(skip, cached.url) ? cached : undefined;
+  const pin = recipe.url && !(recipe.search && isRejected(key, recipe.url)) && !listed(skip, recipe.url) ? recipe.url : undefined;
+  const replaced = !!pin && !!hit?.insteadOf && listed([hit.insteadOf], pin) && Date.now() - Date.parse(hit.at) < STAND_IN_DAYS * 86_400_000;
+  if (pin && !replaced) return { url: pin, start: recipe.start, end: recipe.end, via: 'pinned' };
+  return hit ? { url: hit.url, title: hit.title, duration: hit.duration, via: 'cached', ...(replaced ? { insteadOf: hit.insteadOf } : {}) } : undefined;
 }
 
 /**
- * Turn a recipe into a concrete video URL. A pinned URL wins, then a video confirmed in an earlier edit,
- * then the last search result; otherwise search YouTube, pick the best candidate and remember it. Videos
- * that were rejected for this meme are never picked again.
+ * Turn a recipe into a concrete video. One the user confirmed in an earlier edit wins, then the pinned
+ * one, then the last search result; otherwise search YouTube, pick the best candidate and remember it.
+ * Videos that were rejected for this meme are never picked again. `skip` holds videos that just failed to
+ * download. Then the result is only a proposal: call rememberResolved once it has been downloaded.
  */
 export async function resolveRecipe(
   key: string,
   recipe: SourceRecipe,
   intent: { title: string; quote?: string; tags?: string[]; kind?: Kind },
-  opts: { fresh?: boolean } = {},
+  skip: string[] = [],
 ): Promise<Resolution> {
-  const known = opts.fresh ? undefined : knownResolution(key, recipe);
+  const known = knownResolution(key, recipe, skip);
   if (known) return known;
   if (!recipe.search) throw new Error('recipe has neither url nor search');
   const maxDuration = recipe.maxDuration ?? (intent.kind === 'sfx' ? 30 : 90);
-  const allowed = (list: YtCandidate[]) => list.filter((c) => !isRejected(key, c.url));
+  const allowed = (list: YtCandidate[]) => list.filter((c) => !isRejected(key, c.url) && !listed(skip, c.url));
   let cands = allowed(await ytSearchDeep(recipe.search, maxDuration));
   if (!cands.length) cands = allowed(await ytSearch(recipe.search, 25, maxDuration));
   if (!cands.length) throw new Error(`No YouTube results ≤${maxDuration}s left for "${recipe.search}"`);
   const best = cands
     .map((c, i) => ({ c, s: scoreCandidate(c, { ...intent, greenScreen: recipe.greenScreen }) - i * 0.05 }))
     .sort((a, b) => b.s - a.s)[0]!.c;
-  updateResolved((all) => {
-    all[key] = { url: best.url, title: best.title, duration: best.duration, at: new Date().toISOString() };
-  });
+  const found: Resolution = { url: best.url, title: best.title, duration: best.duration, via: 'search' };
+  if (!skip.length) rememberResolved(key, found);
   log(`resolved ${key} → ${best.url} (${best.title})`);
-  return { url: best.url, title: best.title, duration: best.duration, via: 'search' };
+  return found;
 }
 
 export const youtube: Provider = {

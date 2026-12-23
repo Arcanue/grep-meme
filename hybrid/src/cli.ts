@@ -240,7 +240,7 @@ async function main(): Promise<void> {
       const r = await addEntry(input as never, { repoDir: s('repo'), verify: !!o.verify, overwrite: !!o.overwrite });
       console.log(`✔ wrote ${r.file}`);
       for (const d of r.duplicates) console.log(`  ! possible duplicate: ${d.id} (${d.why})`);
-      if (r.verification) console.log(`  ${r.verification.ok ? '✔' : '✘'} ${r.verification.detail}`);
+      if (r.verification) console.log(`  ${r.verification.unchecked ? '?' : r.verification.ok ? '✔' : '✘'} ${r.verification.detail}`);
       console.log(`  ${r.next}`);
       return;
     }
@@ -260,14 +260,14 @@ async function main(): Promise<void> {
       const { checkLinks } = await import('./contrib/index.ts');
       const dir = resolve(positionals[0] ?? paths.bundledIndex);
       const res = await checkLinks(dir, { only: list(o.only) });
-      let bad = 0;
+      const unchecked = res.filter((r) => r.unchecked).length;
+      const bad = res.filter((r) => !r.ok && !r.unchecked).length;
       for (const r of res) {
-        if (!r.ok) bad++;
         const weak = r.detail.includes('WEAK');
-        if (!r.ok || weak || !o.json) console.log(`${r.ok ? (weak ? '\x1b[33m~\x1b[0m' : '\x1b[32m✔\x1b[0m') : '\x1b[31m✘\x1b[0m'} ${r.id}: ${r.detail}`);
+        if (!r.ok || weak || !o.json) console.log(`${r.unchecked ? '\x1b[33m?\x1b[0m' : r.ok ? (weak ? '\x1b[33m~\x1b[0m' : '\x1b[32m✔\x1b[0m') : '\x1b[31m✘\x1b[0m'} ${r.id}: ${r.detail}`);
       }
       if (o.json) console.log(JSON.stringify(res, null, 2));
-      console.log(`${res.length - bad}/${res.length} sources resolve`);
+      console.log(`${res.length - bad - unchecked}/${res.length} sources resolve${unchecked ? `, ${unchecked} could not be checked from here` : ''}`);
       if (bad) process.exitCode = 1;
       return;
     }

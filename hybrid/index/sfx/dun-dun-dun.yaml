@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: other
 source:
+  url: https://www.youtube.com/watch?v=cphNpqKpKc4
   search: dun dun dun dramatic sound effect
   max_duration: 10
+  start: 0
+  end: 3.6
 added_by: grep-meme maintainers
 added_at: 2026-12-14

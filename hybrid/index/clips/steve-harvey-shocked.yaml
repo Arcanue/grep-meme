@@ -15,7 +15,10 @@ origin:
   type: tv
   name: Family Feud
 source:
+  url: https://www.youtube.com/watch?v=KZKo7iuNFqc
   search: steve harvey shocked meme template
   max_duration: 20
+  start: 1
+  end: 7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

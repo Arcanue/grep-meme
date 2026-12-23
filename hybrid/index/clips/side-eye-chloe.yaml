@@ -13,7 +13,10 @@ region: GLOBAL
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=A-sCf298x4A
   search: side eye chloe meme template
   max_duration: 20
+  start: 4.2
+  end: 8
 added_by: grep-meme maintainers
 added_at: 2026-12-14

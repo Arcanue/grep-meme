@@ -1,6 +1,6 @@
 {
   "name": "grep-meme",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Local MCP server + Claude Code plugin that reads your video, casts memes for the moments that deserve one, and places them to the frame. Any language.",
   "type": "module",
   "bin": {

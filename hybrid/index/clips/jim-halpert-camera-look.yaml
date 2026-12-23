@@ -16,7 +16,10 @@ origin:
   type: tv
   name: The Office
 source:
+  url: https://www.youtube.com/watch?v=DkN4BKdGbAU
   search: jim halpert looking at camera meme template
   max_duration: 20
+  start: 6.5
+  end: 7.5
 added_by: grep-meme maintainers
 added_at: 2026-12-14

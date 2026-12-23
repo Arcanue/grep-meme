@@ -14,7 +14,10 @@ region: IN
 origin:
   type: viral
 source:
+  url: https://www.youtube.com/watch?v=5KyjRUUn3A8
   search: aayein meme sound effect
   max_duration: 15
+  start: 0.05
+  end: 0.7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

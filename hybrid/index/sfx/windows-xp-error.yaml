@@ -15,7 +15,10 @@ origin:
   type: other
   name: Windows XP
 source:
+  url: https://www.youtube.com/watch?v=0lhhrUuw2N8
   search: windows xp error sound effect
   max_duration: 10
+  start: 0.44
+  end: 1.44
 added_by: grep-meme maintainers
 added_at: 2026-12-14

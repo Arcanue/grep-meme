@@ -19,7 +19,10 @@ origin:
   name: "KGF: Chapter 2"
   year: 2022
 source:
+  url: https://www.youtube.com/watch?v=zQcTp7e9mrc
   search: violence violence violence kgf meme template
   max_duration: 40
+  start: 0
+  end: 12.7
 added_by: grep-meme maintainers
 added_at: 2026-12-14

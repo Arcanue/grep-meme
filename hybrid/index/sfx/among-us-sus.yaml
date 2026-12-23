@@ -14,7 +14,10 @@ origin:
   type: game
   name: Among Us
 source:
+  url: https://www.youtube.com/watch?v=gi_o8EVCFR8
   search: among us sus sound effect
   max_duration: 10
+  start: 0.4
+  end: 3.2
 added_by: grep-meme maintainers
 added_at: 2026-12-14
