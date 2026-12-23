@@ -187,7 +187,6 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
     ...(still ? { stillSeconds: want } : {}),
     ...(standIn || sound ? {} : words),
   };
-  if (beat.asset && beat.asset.file !== basename(output)) rmSync(join(resolve(dir), beat.asset.file), { force: true });
   let done: { path: string; info: ProbeInfo; cutOffBelow?: boolean } = await prepareMeme(prep);
   if (standIn) {
     const at = anchorOf(beat, plan.video)?.t ?? 0;
@@ -195,6 +194,7 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
     await overBackdrop({ keyed: done.path, output: flat, canvas, fill: (pick.fit ?? fitFor(src, canvas)) === 'cover', video: footageOf(plan.video), at: Math.min(at, canvas.duration - 0.1) });
     done = beat.label ? await prepareMeme({ input: flat, output, format: 'mp4', ...words }) : { path: output, info: await probe(output) };
   }
+  if (beat.asset && beat.asset.file !== basename(output)) rmSync(join(resolve(dir), beat.asset.file), { force: true });
   const seen = sound || still ? undefined : await lookAtFile(done.path).catch(() => undefined);
   const blank = (seen?.empty ?? []).reduce((s, [a, b]) => s + b - a, 0) > (done.info.duration ?? want) / 2;
 

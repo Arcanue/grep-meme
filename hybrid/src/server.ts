@@ -183,7 +183,7 @@ export function createServer(): McpServer {
         start: z.number().min(0).optional().describe('Trim start in seconds (source timeline).'),
         end: z.number().positive().optional().describe('Trim end in seconds.'),
         dest_dir: z.string().optional().describe('Absolute path or path relative to the server cwd to copy the file into.'),
-        filename: z.string().optional().describe('Filename for the copy (extension added if missing).'),
+        filename: z.string().optional().describe('Filename for the copy, without folders. The extension follows the real format of the file.'),
         max_height: z.number().int().positive().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
         audio: z.boolean().optional().describe('Also save an mp3 of the audio next to a video result (default true).'),
       },

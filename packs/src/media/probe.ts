@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { findFfmpeg, requireFfmpeg, run, runBuffer } from './bin.ts';
+import { findFfmpeg, requireFfmpeg, run } from './bin.ts';
 
 export interface ProbeInfo {
   duration?: number;
@@ -60,17 +60,12 @@ export function alphaFromStream(codec: string | undefined, pixFmt: string | unde
   return ALPHA_PIX.test(pf) ? 'yes' : 'no';
 }
 
-/** Decode a few frames to RGBA and report whether any pixel is noticeably transparent. (Without eof_action, ffmpeg 9 gives no frame for a still picture.) */
+/** Whether any pixel of any frame is noticeably transparent: a sticker can start opaque, or only have round corners. */
 async function samplesHaveAlpha(path: string): Promise<boolean> {
   const { ffmpeg } = requireFfmpeg();
-  const N = 64;
-  try {
-    const buf = await runBuffer(ffmpeg, ['-v', 'error', ...inputArgs(path), '-vf', `fps=4:eof_action=pass,scale=${N}:${N}:flags=neighbor`, '-frames:v', '6', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], 30_000);
-    for (let i = 3; i < buf.length; i += 4) if (buf[i]! < 250) return true;
-    return false;
-  } catch {
-    return false;
-  }
+  // bbox names the area where the inverted alpha is above the limit, and says nothing for an opaque frame.
+  const r = await run(ffmpeg, ['-v', 'error', ...inputArgs(path), '-an', '-vf', 'format=rgba,alphaextract,negate,bbox=min_val=6,metadata=print:key=lavfi.bbox.w:file=-', '-f', 'null', '-'], { timeoutMs: 30_000 }).catch(() => undefined);
+  return !!r?.stdout.includes('lavfi.bbox.w');
 }
 
 export async function probe(path: string): Promise<ProbeInfo> {

@@ -89,6 +89,9 @@ export function tokens(s: string): string[] {
     .filter((t) => t.length > 1 && !STOP.has(t));
 }
 
+/** Has letters that tokens() does not split into words and the English search model can't read. */
+export const otherScript = (s: string): boolean => /[^\p{Script=Latin}\p{Script=Devanagari}\P{L}]/u.test(s);
+
 /** "gadbad" ~ "gadbadi". A word of three letters only takes one more ("cat" ~ "cats"): "chi" is not "child". */
 const extendsWord = (short: string, long: string): boolean => long.startsWith(short) && (short.length > 3 || (short.length === 3 && long.length === 4));
 

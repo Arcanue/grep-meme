@@ -200,6 +200,8 @@ export async function measureLoudness(input: string, preFilters: string[], start
     const v = ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset'].map((k) => Number(j[k]));
     if (!v.every(Number.isFinite)) return undefined;
     const [i, tp, lra, thresh, offset] = v as [number, number, number, number, number];
+    // Sound boosted past full scale measures above 0, which the second pass doesn't accept.
+    if (i > 0 || thresh > 0 || [i, tp, thresh, offset].some((x) => Math.abs(x) > 99) || lra > 99) return undefined;
     return `${LOUDNORM}:measured_I=${i}:measured_TP=${tp}:measured_LRA=${lra}:measured_thresh=${thresh}:offset=${offset}:linear=true`;
   } catch {
     return undefined;
@@ -276,11 +278,12 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
       return { ...r, notes: ['cutout works on still pictures; a moving clip needs a green or blue screen (chroma_key)', ...r.notes] };
     }
     if (!existsSync(resolve(o.input))) throw new Error(`Input not found: ${resolve(o.input)}`);
+    if (o.delogo) throw new Error('delogo and cutout in one go: the cut-out has other pixels than the picture. Use delogo first, then cutout on the result.');
     const still = await readStill(resolve(o.input), { cutout: true, trim: true });
     const input = join(temp, 'cut.png');
     writeFileSync(input, still.png);
     const format = outFormat(o);
-    const r = await prepare({ ...o, output: o.output ?? defaultOut(o, format), format, input }, { temp });
+    const r = await prepare({ ...o, output: o.output ?? defaultOut(o, format), format, input }, { temp, original: resolve(o.input) });
     return { ...r, notes: [still.via ? `background removed (${still.via})` : 'the background could not be removed; the picture is unchanged', ...r.notes] };
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -294,7 +297,8 @@ function outFormat(o: PrepOptions): OutFormat {
   return o.cutout && fmt === 'jpg' ? 'png' : o.cutout && fmt === 'mp4' ? 'webm' : fmt;
 }
 
-async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepResult> {
+/** `original`: the file the caller gave us, when `o.input` is a cut-out made from it. */
+async function prepare(o: PrepOptions, extra?: { temp: string; original?: string }): Promise<PrepResult> {
   const { ffmpeg } = requireFfmpeg();
   const input = resolve(o.input);
   if (!existsSync(input)) throw new Error(`Input not found: ${input}`);
@@ -469,11 +473,11 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
 
-  if (sameFile(input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
+  if (sameFile(extra?.original ?? input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
   // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
   // a killed or failed encode used to leave a truncated file under the final name, which callers (the
   // fetch cache) then treated as done forever.
-  const tmpOut = join(dirname(out), `.${basename(out, extname(out))}.${Math.random().toString(36).slice(2, 8)}.partial${extname(out)}`);
+  const tmpOut = join(dirname(out), `.${Math.random().toString(36).slice(2, 10)}.partial${extname(out)}`);
   args[args.length - 1] = tmpOut;
   try {
     const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });

@@ -409,8 +409,9 @@ export async function installPack(spec: string, opts: InstallOptions = {}): Prom
     await mapLimit(jobs, 4, async (j) => {
       const dest = join(stage, ...j.rel.split('/'));
       const old = prevFiles.get(j.sha);
-      if (old && statSync(old).size === j.bytes) {
-        await linkOrCopy(old, dest);
+      // Another program may replace this pack right now, and its files with it: then get a new copy.
+      const whole = old !== undefined && statSync(old, { throwIfNoEntry: false })?.size === j.bytes;
+      if (whole && (await linkOrCopy(old, dest).then(() => true, () => false))) {
         reused++;
         return;
       }

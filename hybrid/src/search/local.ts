@@ -3,6 +3,7 @@ import type { IndexEntry } from '../index/schema.ts';
 import { getIndex, entryToResult } from '../index/load.ts';
 import type { MemeResult, SearchQuery } from '../types.ts';
 import { SemanticIndex } from './semantic.ts';
+import { otherScript } from '../util.ts';
 
 /**
  * Text embedded for semantic search. Deliberately excludes tags/origin (keyword search covers those);
@@ -104,7 +105,7 @@ export class LocalIndexSearch {
         const min = sem[sem.length - 1]!.score;
         for (const r of sem) {
           scores.set(r.id, SEM_WEIGHT * (max > min ? (r.score - min) / (max - min) : 1));
-          if (r.score >= SEM_CONFIDENT) confident.add(r.id);
+          if (r.score >= SEM_CONFIDENT && !otherScript(query)) confident.add(r.id);
         }
       }
     }

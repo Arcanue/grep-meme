@@ -339,3 +339,18 @@ test('a green-screen ending freezes the last picture, also when the sound of the
   assert.equal((await probe(file)).hasVideo, true);
   assert.ok(is(await pixel(file, 1, '60:60:10:10'), 'blue') && is(await pixel(file, 1, '60:60:150:400'), 'red'));
 });
+
+test('a pick that fails leaves the clip that was there', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'keep');
+  const text = join(root, 'broken.mp4');
+  await readVideo({ dir: d, video, transcript: srt });
+  await castBeats({ dir: d, beats: [{ id: 'k', role: 'cutaway', after_line: 2, moment: 'it broke' }] });
+  const first = (await pickMemes({ dir: d, picks: [{ beat: 'k', file: join(root, 'home', 'packs', 'demo', 'media', 'reaction.mp4') }] })).plan.beats[0]!.asset!.file;
+  // A picture whose data stops after the header: it can be looked at, but not prepared.
+  await ff('-f', 'lavfi', '-i', 'testsrc=s=320x180:d=2', '-c:v', 'libx264', '-movflags', '+faststart', text);
+  writeFileSync(text, readFileSync(text).subarray(0, 2500));
+  const { outcomes, plan } = await pickMemes({ dir: d, picks: [{ beat: 'k', file: text }] });
+  assert.equal(outcomes[0]!.ok, false, outcomes[0]!.detail);
+  assert.equal(plan.beats[0]!.asset!.file, first);
+  assert.ok(existsSync(join(d, first)));
+});

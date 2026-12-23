@@ -84,6 +84,10 @@ test('live results that share a word do not push the right meme out of the list'
   assert.ok(missing.length <= 1, missing.join(', '));
 });
 
+test('the index is not sure of anything in a script its model cannot read', { skip: !settings.semantic && 'semantic disabled', timeout: 600_000 }, async () => {
+  for (const q of ['고양이 밈', 'кот танцует', '猫 跳舞', 'قطة ترقص']) assert.deepEqual((await getLocalSearch().rank(q)).filter((r) => r.confident), [], q);
+});
+
 test('keyword search nails direct quotes', async () => {
   const s = getLocalSearch();
   for (const [q, want] of EVAL.slice(-4)) {
