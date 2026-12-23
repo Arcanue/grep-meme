@@ -68,38 +68,54 @@ export function fitFor(src: { width?: number; height?: number }, canvas: Canvas)
 }
 
 /** Fetch one pick and turn it into a file that only has to be placed: right moment, size, fps and alpha. */
-async function prepareAsset(dir: string, beat: Beat, pick: PickInput, meme: MemeResult | undefined, plan: MemePlan): Promise<Asset> {
+async function prepareAsset(dir: string, beat: Beat, pick: PickInput, meme: MemeResult | undefined, plan: MemePlan, same?: Asset): Promise<Asset> {
   const temp = mkdtempSync(join(tmpdir(), 'grep-meme-pick-'));
   try {
-    return await prepareIn(temp, dir, beat, pick, meme, plan);
+    return await prepareIn(temp, dir, beat, pick, meme, plan, same);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 }
 
-async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput, meme: MemeResult | undefined, plan: MemePlan): Promise<Asset> {
+/** `same` is the clip this beat already has, when only its times or its look change: the video must stay the same. */
+async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput, meme: MemeResult | undefined, plan: MemePlan, same?: Asset): Promise<Asset> {
   const { canvas } = plan.video;
   const sound = beat.role === 'sound';
   let input: string;
   let sourceUrl: string | undefined;
   let title = meme?.title ?? '';
   let trimmed: { start?: number; end?: number } = {};
+  let source: Asset['source'];
+  let replaced = false;
+  const want = pick.hold ?? beat.hold ?? holdFor(beat.role, plan.style).ideal;
+  const until = pick.end ?? (pick.start === undefined ? undefined : pick.start + want);
+  const had = same?.source;
+  const covers = had && existsSync(had.file) && (pick.start ?? 0) >= (had.start ?? 0) - 0.05 && (until ?? 0) <= (had.end ?? Infinity) + 0.05;
 
   if (pick.file) {
     input = resolve(pick.file);
     if (!existsSync(input)) throw new Error(`File not found: ${input}`);
     title = basename(input, extname(input));
+  } else if (same && had && covers) {
+    source = had;
+    input = had.file;
+    trimmed = { start: had.start, end: had.end };
+    sourceUrl = same.sourceUrl;
+    title = same.title;
   } else {
     const got = await fetchMeme({
       ...(meme ? { id: meme.id } : { url: pick.url }),
       format: sound ? 'mp3' : beat.role === 'overlay' && meme && (meme.kind === 'gif' || meme.kind === 'sticker') ? 'webm' : undefined,
       // Times given here may lie outside the known window, so ask for them instead of cutting inside it.
-      ...(meme?.source === 'index' && meme.recipe && (pick.start !== undefined || pick.end !== undefined) ? { start: pick.start ?? 0, end: pick.end } : {}),
+      ...(meme?.source === 'index' && meme.recipe && until !== undefined ? { start: pick.start, end: until } : {}),
+      ...(meme?.recipe && same?.sourceUrl ? { video: same.sourceUrl } : {}),
       maxHeight: Math.min(1080, Math.max(480, canvas.height)),
       audio: false,
     });
     input = got.cachePath;
     trimmed = got.trim ?? {};
+    source = { file: input, ...trimmed };
+    replaced = !!got.insteadOf;
     sourceUrl = got.sourceUrl;
     title = got.resolvedTitle && !meme?.quote && meme?.source !== 'index' ? got.resolvedTitle : got.title;
   }
@@ -116,7 +132,6 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
   if (sound && !src.hasAudio) throw new Error('This file has no sound.');
   if (!sound && !src.hasVideo) throw new Error(`This file has no picture, so it can't be a ${beat.role}. Recast the beat as a sound.`);
 
-  const want = pick.hold ?? beat.hold ?? holdFor(beat.role, plan.style).ideal;
   // The downloaded file is already cut to a known window; only look for the moment in uncut ones.
   const windowed = trimmed.start !== undefined || trimmed.end !== undefined;
   // Trim times are always seconds in the source, whatever part of it was downloaded.
@@ -135,6 +150,10 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
     }
   }
   if (src.duration && start >= src.duration) throw new Error(`start ${start}s is past the end of the clip (${src.duration}s).`);
+  if (src.duration && end !== undefined) end = Math.min(end, src.duration);
+  // A cut file is a few frames shorter or longer than asked. Keep the exact time, so the same window is found again.
+  const endAt = (end ?? want) + offset;
+  const trimEnd = [pick.end, trimmed.end].find((t) => t !== undefined && Math.abs(t - endAt) < 0.15) ?? endAt;
 
   // A green screen is never meant to be seen: overlays lose it, cutaways get a freeze of the video behind them.
   const key = sound || still || src.hasAlpha ? undefined : (look?.screen ?? (meme?.greenScreen ? 'auto' : undefined));
@@ -184,13 +203,20 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
   // What Whisper writes when it hears music or noise.
   const heard = said && !/^[\s\p{P}]*(you|thank you|thanks for watching|music|applause)?[\s\p{P}]*$/iu.test(said) ? said : undefined;
 
+  const remarks = [
+    replaced ? 'the known video is unavailable and this is another one: check that it is the right clip' : '',
+    cut?.via === 'model' ? 'background removed: check the edges' : beat.role === 'overlay' && cut && !cut.transparent && beat.cutout !== false ? 'still has its background: it could not be removed here' : '',
+    blank ? 'most of this window has no picture: pass start and end' : !standIn ? '' : footageOf(plan.video) ? 'green screen removed, over a freeze of the video' : 'green screen removed, over a dark background; pick it again once a draft render exists to put it over the film',
+  ].filter(Boolean);
+
   return {
     file: basename(done.path),
     id: meme?.id ?? (pick.url ? `url:${pick.url}` : `file:${original}`),
     title,
     kind: (still ? 'image' : meme?.kind ?? (AUDIO_EXT.test(input) ? 'sfx' : 'clip')) as Kind,
     ...(sourceUrl ? { sourceUrl } : {}),
-    trim: { start: r3(start + offset), end: r3((end ?? want) + offset) },
+    trim: { start: r3(start + offset), end: r3(trimEnd) },
+    ...(source && !still ? { source } : {}),
     duration: r3(done.info.duration ?? want),
     width: done.info.width,
     height: done.info.height,
@@ -202,8 +228,7 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
     ...(heard ? { heard } : {}),
     ...(meme?.attribution ? { attribution: meme.attribution } : {}),
     ...(meme?.license ? { license: meme.license } : {}),
-    ...(cut?.via === 'model' ? { note: 'background removed: check the edges' } : beat.role === 'overlay' && cut && !cut.transparent && beat.cutout !== false ? { note: 'still has its background: it could not be removed here' } : {}),
-    ...(standIn || blank ? { note: blank ? 'most of this window has no picture: pass start and end' : footageOf(plan.video) ? 'green screen removed, over a freeze of the video' : 'green screen removed, over a dark background; pick it again once a draft render exists to put it over the film' } : {}),
+    ...(remarks.length ? { note: remarks.join('; ') } : {}),
     rights: meme ? rightsLabel(meme) : pick.file ? 'user-supplied' : 'third-party',
     confirmed: false,
   };
@@ -234,7 +259,7 @@ export async function pickMemes(o: PickOptions): Promise<{ plan: MemePlan; image
     if (!b) throw new Error(`No beat "${id}". Beats in this plan: ${plan.beats.map((x) => x.id).join(', ') || 'none'}.`);
     return b;
   };
-  const work: { beat: Beat; pick: PickInput }[] = [];
+  const work: { beat: Beat; pick: PickInput; same?: Asset }[] = [];
 
   for (const id of o.confirm ?? []) {
     const beat = find(id);
@@ -277,20 +302,20 @@ export async function pickMemes(o: PickOptions): Promise<{ plan: MemePlan; image
         continue;
       }
       const from = same.startsWith('url:') ? { url: same.slice(4) } : same.startsWith('file:') ? { file: same.slice(5) } : { choice: same };
-      // Another length, fit or label is not another moment: stay where the clip already starts.
+      // Another length, end, fit or label is not another moment: stay where the clip already starts.
       const { trim, kind } = beat.asset!;
-      const stay = kind !== 'image' && p.start === undefined && p.end === undefined ? { start: trim.start, ...(p.hold === undefined ? { end: trim.end } : {}) } : {};
-      work.push({ beat, pick: { ...p, ...stay, ...from } });
+      const stay = kind !== 'image' && p.start === undefined ? { start: trim.start, ...(p.end === undefined && p.hold === undefined ? { end: trim.end } : {}) } : {};
+      work.push({ beat, pick: { ...p, ...stay, ...from }, same: beat.asset });
     } else work.push({ beat, pick: p });
   }
 
   const done: Beat[] = [];
-  await mapLimit(work, 3, async ({ beat, pick }) => {
+  await mapLimit(work, 3, async ({ beat, pick, same }) => {
     try {
       const id = pick.choice && (beat.candidates.find((c) => c.key === pick.choice!.toUpperCase())?.id ?? pick.choice);
       const meme = id ? await getMeme(id) : undefined;
       if (id && !meme) throw new Error(`"${pick.choice}" is neither a candidate of this beat (${beat.candidates.map((c) => c.key).join(', ') || 'none'}) nor a known meme id.`);
-      beat.asset = await prepareAsset(o.dir, beat, pick, meme, plan);
+      beat.asset = await prepareAsset(o.dir, beat, pick, meme, plan, same);
       beat.picked = beat.asset.id;
       done.push(beat);
       const a = beat.asset;

@@ -21,7 +21,7 @@ Then `node src/cli.ts validate` and open a PR.
 
 ### Pin the right video
 
-Most entries only have a search, so they can fetch the wrong upload. If you confirmed clips while editing, share them: `node src/cli.ts pins --repo ..` writes the exact video and trim into the entries, and keeps the search as a fallback.
+An entry with only a search can fetch the wrong upload, so give clips and sounds an exact video with `url`, `start` and `end`. Watch the clip and listen to it first: a wrong pin is worse than none. If you confirmed clips while editing, share them: `node src/cli.ts pins --repo ..` writes the exact video and trim into the entries, and keeps the search as a fallback.
 
 ### What makes a good entry
 

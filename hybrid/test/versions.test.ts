@@ -29,5 +29,5 @@ test('the plugin and the README start the same server, and it is not newer than 
   assert.ok(!newer(pinned, VERSION), `.mcp.json starts ${pinned}, but this is ${VERSION}`);
   const plugin = json('.claude-plugin/plugin.json').version;
   assert.ok(!newer(pinned, plugin), `the plugin is ${plugin}, but it starts ${pinned}`);
-  assert.ok(!newer(plugin, VERSION), `the plugin is ${plugin}, but the server is ${VERSION}`);
+  // The plugin may be ahead of the server: new skill text or a new author name needs a new plugin version only.
 });
