@@ -102,6 +102,9 @@ export function pickVariant(media: MediaVariant[], target: OutFormat | 'original
   return byQ(target) ?? byQ('mp4') ?? byQ('webm') ?? byQ('gif') ?? byQ('webp') ?? byQ('png') ?? byQ('jpg') ?? media[0];
 }
 
+/** YouTube limits this computer for a while. The video is still there, so another one must not take its place. */
+const BLOCKED = /not a bot|too many requests|HTTP Error 429|rate.?limit/i;
+
 const TITLE_MARK = 'GREP_MEME_TITLE:';
 
 async function ytdlpDownload(url: string, base: string, audioOnly: boolean, start?: number, end?: number, maxHeight = 1080): Promise<{ file: string; title?: string }> {
@@ -213,6 +216,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
         try {
           got = await get(use);
         } catch (e) {
+          if (BLOCKED.test((e as Error).message)) throw new Error(`YouTube is limiting downloads from this computer for now. The clip itself (${use.url}) is fine: try again later.`);
           // Link rot: drop the cached/pinned pick and fall back to a fresh search if the recipe has one.
           if (!meme.recipe.search) throw e;
           log(`download failed (${(e as Error).message}); re-searching`);

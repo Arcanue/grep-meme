@@ -40,7 +40,7 @@ before(async () => {
   const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=25:d=12', '-f', 'lavfi', '-i', 'sine=f=440:d=12', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(root, 'source.mp4')]);
   assert.equal(r.code, 0, r.stderr);
   writeFileSync(join(root, 'yt-dlp'), `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync, existsSync, readFileSync } = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const a = process.argv.slice(2), url = a.at(-1), at = (f) => a[a.indexOf(f) + 1];
 if (url.startsWith('ytsearch')) {
@@ -49,6 +49,7 @@ if (url.startsWith('ytsearch')) {
   process.exit(0);
 }
 if (readFileSync(${JSON.stringify(join(root, 'gone'))}, 'utf8').split('\\n').includes(url)) { console.error('ERROR: [youtube] Video unavailable'); process.exit(1); }
+if (existsSync(${JSON.stringify(join(root, 'blocked'))})) { console.error("ERROR: [youtube] Sign in to confirm you're not a bot."); process.exit(1); }
 if (a.includes('--simulate')) { console.log('12|Test wave'); process.exit(0); }
 const section = a.includes('--download-sections') ? at('--download-sections').slice(1) : undefined;
 appendFileSync(${JSON.stringify(join(root, 'calls'))}, JSON.stringify({ url, section }) + '\\n');
@@ -66,7 +67,7 @@ console.log(out);
 });
 
 beforeEach(() => {
-  for (const f of [join(home, 'memory.json'), join(home, 'cache'), join(root, 'calls')]) rmSync(f, { recursive: true, force: true });
+  for (const f of [join(home, 'memory.json'), join(home, 'cache'), join(root, 'calls'), join(root, 'blocked')]) rmSync(f, { recursive: true, force: true });
   gone();
 });
 
@@ -97,6 +98,13 @@ test('a pin that was only blocked for a while comes back', { skip }, async () =>
   const all = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { at: string }>;
   all['index:test-wave']!.at = new Date(Date.now() - 8 * 86_400_000).toISOString();
   writeFileSync(file, JSON.stringify(all));
+  assert.equal((await fetchMeme({ id: 'index:test-wave', audio: false })).sourceUrl, PIN);
+});
+
+test('while YouTube limits this computer, no other video takes the place of the pin', { skip }, async () => {
+  writeFileSync(join(root, 'blocked'), '');
+  await assert.rejects(fetchMeme({ id: 'index:test-wave', audio: false }), /limiting downloads/);
+  rmSync(join(root, 'blocked'));
   assert.equal((await fetchMeme({ id: 'index:test-wave', audio: false })).sourceUrl, PIN);
 });
 
