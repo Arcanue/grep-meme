@@ -227,6 +227,6 @@ test('CLI rejects non-numeric options and a bad GREP_MEME_TIMEOUT_MS falls back 
   const r = spawnSync(process.execPath, [cli, 'search', 'bruh', '--limit', 'abc', '--source', 'index'], { encoding: 'utf8', env: { ...process.env } });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /Expected a number, got "abc"/);
-  const t = spawnSync(process.execPath, ['--input-type=module', '-e', `const { settings } = await import(${JSON.stringify(join(here, '..', 'src', 'config.ts'))}); console.log(settings.timeoutMs)`], { encoding: 'utf8', env: { ...process.env, GREP_MEME_TIMEOUT_MS: '8s' } });
+  const t = spawnSync(process.execPath, ['--input-type=module', '-e', `const { settings } = await import(${JSON.stringify(join(here, '..', 'src', 'config.ts'))}); console.log(String(settings.timeoutMs))`], { encoding: 'utf8', env: { ...process.env, GREP_MEME_TIMEOUT_MS: '8s' } });
   assert.equal(t.stdout.trim(), '8000', t.stderr);
 });
