@@ -12,7 +12,7 @@ This repo is a Claude Code plugin marketplace with two plugins:
 ## Quick start (Claude Code)
 
 ```
-/plugin marketplace add cyvenus/grep-meme
+/plugin marketplace add arcanue/grep-meme
 /plugin install grep-meme@grep-meme
 ```
 

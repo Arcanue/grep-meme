@@ -34,7 +34,7 @@ yt-dlp. Results from both use the same shape (`MemeResult`). Ids here look like
 Claude Code (from the grep-meme marketplace):
 
 ```
-/plugin marketplace add cyvenus/grep-meme
+/plugin marketplace add arcanue/grep-meme
 /plugin install grep-meme-packs@grep-meme
 ```
 

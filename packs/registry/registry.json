@@ -31,10 +31,10 @@
       "sources": [
         {
           "type": "http",
-          "base": "https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/starter/pack/"
+          "base": "https://raw.githubusercontent.com/arcanue/grep-meme/main/packs/starter/pack/"
         }
       ],
-      "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
+      "homepage": "https://github.com/arcanue/grep-meme/tree/main/packs",
       "nsfw": false,
       "recommended": true
     }

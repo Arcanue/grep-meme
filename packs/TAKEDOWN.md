@@ -10,7 +10,7 @@ remove it. You don't need a lawyer or a formal notice.
 
 ## How to request removal
 
-Open an issue at <https://github.com/cyvenus/grep-meme/issues/new> titled `Takedown: <pack>/<item>`
+Open an issue at <https://github.com/arcanue/grep-meme/issues/new> titled `Takedown: <pack>/<item>`
 or, if you'd rather not post publicly, email the maintainers at the address listed in the
 repository's security/contact settings. Include:
 

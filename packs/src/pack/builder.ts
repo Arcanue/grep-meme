@@ -267,7 +267,7 @@ export async function buildPack(o: BuildOptions): Promise<BuildResult> {
   const regions = [...new Set(items.map((i) => i.region ?? 'GLOBAL'))];
   const base = { ...(old ?? {}), ...packYaml, ...(o.meta ?? {}) } as Record<string, unknown>;
   const raw: PackInput = {
-    $schema: 'https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/schema/pack.schema.json',
+    $schema: 'https://raw.githubusercontent.com/arcanue/grep-meme/main/packs/schema/pack.schema.json',
     format: FORMAT,
     name: (base.name as string) ?? slugify(basename(dir)),
     version: (base.version as string) ?? '0.1.0',

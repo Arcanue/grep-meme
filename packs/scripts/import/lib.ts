@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { stringify } from 'yaml';
 
-export const UA = 'grep-meme-packs-importer/0.1 (+https://github.com/cyvenus/grep-meme)';
+export const UA = 'grep-meme-packs-importer/0.1 (+https://github.com/arcanue/grep-meme)';
 export const SRC_ROOT = process.env.GREP_MEME_PACK_SRC ?? join(homedir(), '.grep-meme', 'pack-src');
 const pexec = promisify(execFile);
 

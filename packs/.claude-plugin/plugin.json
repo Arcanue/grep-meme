@@ -4,10 +4,10 @@
   "description": "Offline, self-hosted meme media packs for video agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian/Hinglish packs). Search, preview, fetch into Remotion/HyperFrames projects and prep with ffmpeg.",
   "author": {
     "name": "Arcanue",
-    "url": "https://github.com/cyvenus/grep-meme"
+    "url": "https://github.com/arcanue/grep-meme"
   },
-  "homepage": "https://github.com/cyvenus/grep-meme/tree/main/packs",
-  "repository": "https://github.com/cyvenus/grep-meme",
+  "homepage": "https://github.com/arcanue/grep-meme/tree/main/packs",
+  "repository": "https://github.com/arcanue/grep-meme",
   "license": "MIT",
   "keywords": [
     "memes",

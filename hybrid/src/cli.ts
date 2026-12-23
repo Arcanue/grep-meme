@@ -41,7 +41,7 @@ Find and prepare single memes:
 
 Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_HOME, GREP_MEME_SOURCES,
      GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_CUTOUT=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
-Docs: https://github.com/cyvenus/grep-meme`;
+Docs: https://github.com/arcanue/grep-meme`;
 
 function parseBox(v?: string): { x: number; y: number; w: number; h: number } | undefined {
   if (!v) return undefined;

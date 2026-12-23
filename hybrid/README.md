@@ -42,7 +42,7 @@ Requirements: Node 22.18+ and **ffmpeg** (`brew install ffmpeg` / `sudo apt inst
 ### Claude Code (plugin: MCP server + skills)
 
 ```
-/plugin marketplace add cyvenus/grep-meme
+/plugin marketplace add arcanue/grep-meme
 /plugin install grep-meme@grep-meme
 ```
 

@@ -49,7 +49,7 @@ Pack authoring
 
 Env: GREP_MEME_HOME, GREP_MEME_PACKS_DIR, GREP_MEME_PACKS_REGISTRY, GREP_MEME_PACKS_BLOCKLIST, GREP_MEME_PACKS_MIRRORS,
      GREP_MEME_PACKS_OFFLINE=1, GREP_MEME_PACKS_MIN_RIGHTS, GREP_MEME_SEMANTIC=0, GREP_MEME_FFMPEG, HF_TOKEN, HF_ENDPOINT
-Docs: https://github.com/cyvenus/grep-meme/tree/main/packs`;
+Docs: https://github.com/arcanue/grep-meme/tree/main/packs`;
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
 const numOpt = (v?: string | boolean): number | undefined => {

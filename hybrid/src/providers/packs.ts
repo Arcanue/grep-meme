@@ -18,7 +18,7 @@ interface PackItem {
 }
 interface Pack { name: string; license: string; rights?: string; attribution?: string; homepage?: string; nsfw?: boolean; items: PackItem[] }
 
-const BLOCKLIST_URL = 'https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/registry/blocklist.json';
+const BLOCKLIST_URL = 'https://raw.githubusercontent.com/arcanue/grep-meme/main/packs/registry/blocklist.json';
 const BLOCKLIST_TTL_MS = 24 * 3600_000;
 
 interface Block { pack?: string; item?: string; sha256?: string }

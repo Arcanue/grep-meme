@@ -68,7 +68,7 @@ ${pack.description}
 - **License:** ${pack.license}${pack.license === 'unknown' ? ' (not stated)' : ''}
 - **Rights status:** ${pack.rights}
 ${pack.attribution ? `- **Attribution:** ${pack.attribution}\n` : ''}
-This is a [grep-meme](https://github.com/cyvenus/grep-meme) media pack. Install it with:
+This is a [grep-meme](https://github.com/arcanue/grep-meme) media pack. Install it with:
 
 \`\`\`
 npx grep-meme-packs install ${pack.name}
@@ -79,7 +79,7 @@ Files are listed with SHA-256 hashes in \`pack.json\`; the client verifies every
 ## Takedown
 
 If you hold rights to anything in this pack and want it removed, follow
-[TAKEDOWN.md](https://github.com/cyvenus/grep-meme/blob/main/packs/TAKEDOWN.md). Removed items are
+[TAKEDOWN.md](https://github.com/arcanue/grep-meme/blob/main/packs/TAKEDOWN.md). Removed items are
 added to the client blocklist, so they disappear from every installed copy and mirror.
 `;
 }

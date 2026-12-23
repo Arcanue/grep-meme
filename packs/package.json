@@ -52,7 +52,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cyvenus/grep-meme.git",
+    "url": "git+https://github.com/arcanue/grep-meme.git",
     "directory": "packs"
   },
   "dependencies": {

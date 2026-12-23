@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { SOURCES, type SourceName } from './types.ts';
 
 export const VERSION = '0.3.0';
-export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
+export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/arcanue/grep-meme)`;
 
 /**
  * Read an env var, ignoring values that are empty or still contain an unexpanded `${VAR}`

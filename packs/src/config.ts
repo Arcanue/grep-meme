@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync } from 'node:fs';
 
 export const VERSION = '0.1.1';
-export const USER_AGENT = `grep-meme-packs/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
+export const USER_AGENT = `grep-meme-packs/${VERSION} (+https://github.com/arcanue/grep-meme)`;
 
 /** Canonical remote registry + blocklist (raw GitHub). Mirrors can be added with GREP_MEME_PACKS_REGISTRY. */
-export const DEFAULT_REGISTRY_URL = 'https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/registry/registry.json';
-export const DEFAULT_BLOCKLIST_URL = 'https://raw.githubusercontent.com/cyvenus/grep-meme/main/packs/registry/blocklist.json';
+export const DEFAULT_REGISTRY_URL = 'https://raw.githubusercontent.com/arcanue/grep-meme/main/packs/registry/registry.json';
+export const DEFAULT_BLOCKLIST_URL = 'https://raw.githubusercontent.com/arcanue/grep-meme/main/packs/registry/blocklist.json';
 
 /**
  * Read an env var, ignoring values that are empty or still contain an unexpanded `${VAR}`
