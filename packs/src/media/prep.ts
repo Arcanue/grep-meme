@@ -1,5 +1,5 @@
 // Ported from grep-meme (hybrid) src/media/prep.ts. Output never goes inside the pack library.
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { hash } from '../util.ts';
@@ -98,6 +98,43 @@ async function detectCrop(input: string, start = 0): Promise<string | undefined>
   return all.at(-1)?.[1];
 }
 
+const LOUDNORM = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+
+/**
+ * First pass of two-pass loudnorm: measure the (trimmed, sped-up, gain-adjusted) audio. Single-pass
+ * loudnorm adapts as it goes and is noticeably off on the 1–5 s clips memes usually are; feeding the
+ * measurement back in (linear mode) lands on target. Returns undefined when the audio can't be
+ * measured (e.g. pure silence → -inf), in which case the caller falls back to single pass.
+ */
+export async function measureLoudness(input: string, preFilters: string[], start?: number, end?: number): Promise<string | undefined> {
+  const { ffmpeg } = requireFfmpeg();
+  const args = ['-hide_banner', '-nostats', '-v', 'info'];
+  if (start !== undefined) args.push('-ss', String(start));
+  if (end !== undefined) args.push('-to', String(end));
+  args.push(...inputArgs(input), '-vn', '-af', [...preFilters, `${LOUDNORM}:print_format=json`].join(','), '-f', 'null', '-');
+  const r = await run(ffmpeg, args, { timeoutMs: 5 * 60_000 });
+  if (r.code !== 0) return undefined;
+  const m = /\{[^{}]*"input_i"[^{}]*\}/.exec(r.stderr);
+  if (!m) return undefined;
+  try {
+    const j = JSON.parse(m[0]) as Record<string, string>;
+    const v = ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset'].map((k) => Number(j[k]));
+    if (!v.every(Number.isFinite)) return undefined;
+    const [i, tp, lra, thresh, offset] = v as [number, number, number, number, number];
+    return `${LOUDNORM}:measured_I=${i}:measured_TP=${tp}:measured_LRA=${lra}:measured_thresh=${thresh}:offset=${offset}:linear=true`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The useful part of ffmpeg's stderr: the first error-looking lines plus the last line. */
+export function ffmpegError(stderr: string): string {
+  const lines = stderr.split('\n').map((l) => l.trim()).filter(Boolean);
+  const errs = lines.filter((l) => /error|invalid|no such|not found|unable|could not|does not|unknown|failed/i.test(l));
+  const pick = [...new Set([...errs.slice(0, 3), lines.at(-1) ?? ''])].filter(Boolean);
+  return pick.join(' | ').slice(0, 1200) || '(no output)';
+}
+
 function atempoChain(speed: number): string[] {
   const out: string[] = [];
   let s = speed;
@@ -105,6 +142,11 @@ function atempoChain(speed: number): string[] {
   while (s < 0.5) { out.push('atempo=0.5'); s /= 0.5; }
   out.push(`atempo=${s.toFixed(4)}`);
   return out;
+}
+
+/** Also true for another spelling of the path (a link, or other upper and lower case on Mac and Windows). */
+function sameFile(a: string, b: string): boolean {
+  return existsSync(b) && realpathSync.native(a) === realpathSync.native(b);
 }
 
 function defaultOut(o: PrepOptions, fmt: OutFormat): string {
@@ -151,6 +193,13 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   if (!existsSync(input)) throw new Error(`Input not found: ${input}`);
   const src = await probe(input);
   const notes: string[] = [];
+  for (const [k, v] of [['start', o.start], ['end', o.end]] as const) {
+    if (v !== undefined && (!Number.isFinite(v) || v < 0)) throw new Error(`${k} must be a number of seconds ≥ 0, got ${v}`);
+  }
+  if (o.start !== undefined && o.end !== undefined && o.end <= o.start) throw new Error(`end (${o.end}s) must be after start (${o.start}s).`);
+  if (o.start !== undefined && src.duration !== undefined && o.start >= src.duration) {
+    throw new Error(`start (${o.start}s) is past the end of the clip (${src.duration}s long).`);
+  }
 
   const outExt = o.output ? (extname(o.output).slice(1).toLowerCase() as OutFormat) : undefined;
   let fmt: OutFormat = o.format ?? (outExt && (ALL_FORMATS as readonly string[]).includes(outExt) ? outExt : undefined) ?? ((extname(input).slice(1).toLowerCase() as OutFormat) || 'mp4');
@@ -246,7 +295,14 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   if (keepAudio) {
     if (speed !== 1) af.push(...atempoChain(speed));
     if (o.volume) af.push(`volume=${o.volume}dB`);
-    if (o.loudnorm) af.push('loudnorm=I=-16:TP=-1.5:LRA=11');
+    // loudnorm upsamples internally (to 192 kHz) and passes that rate through unless told otherwise,
+    // which gave 96 kHz AAC files. Resample back to a standard rate.
+    if (o.loudnorm) {
+      // Two-pass for anything up to 10 minutes (one extra audio-only decode); single pass beyond that.
+      const measured = outDur === undefined || outDur <= 600 ? await measureLoudness(input, [...af], o.start, o.end) : undefined;
+      if (!measured) notes.push('loudnorm: single pass (could not measure the audio first)');
+      af.push(measured ?? LOUDNORM, 'aresample=48000');
+    }
     if (o.fadeIn) af.push(`afade=t=in:st=0:d=${o.fadeIn}`);
     if (o.fadeOut && outDur) af.push(`afade=t=out:st=${Math.max(0, outDur - o.fadeOut).toFixed(3)}:d=${o.fadeOut}`);
   }
@@ -261,8 +317,20 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
 
-  const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });
-  if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.slice(-800)}`);
-  const info = await probe(out);
-  return { path: out, format: fmt, keyColor, info, notes };
+  if (sameFile(input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
+  // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
+  // a killed or failed encode used to leave a truncated file under the final name, which callers (the
+  // fetch cache) then treated as done forever.
+  const tmpOut = join(dirname(out), `.${basename(out, extname(out))}.${Math.random().toString(36).slice(2, 8)}.partial${extname(out)}`);
+  args[args.length - 1] = tmpOut;
+  try {
+    const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });
+    if (r.code !== 0) throw new Error(`ffmpeg failed: ${ffmpegError(r.stderr)}`);
+    const info = await probe(tmpOut);
+    if (!info.hasVideo && !info.hasAudio) throw new Error('ffmpeg produced an empty file (is start past the end of the clip?)');
+    renameSync(tmpOut, out);
+    return { path: out, format: fmt, keyColor, info: { ...info }, notes };
+  } finally {
+    rmSync(tmpOut, { force: true });
+  }
 }

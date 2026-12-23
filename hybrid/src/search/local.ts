@@ -125,14 +125,17 @@ export class LocalIndexSearch {
   }
 
   async search(q: SearchQuery, mode: 'hybrid' | 'keyword' | 'semantic' = 'hybrid'): Promise<MemeResult[]> {
-    const ranked = await this.rank(q.query, mode);
-    // Drop the weak tail: keep results within reach of the best one.
+    // Filter first, then drop the weak tail relative to the best hit that survives the filters: measured
+    // against the unfiltered best, "cid daya" with kinds:[sfx] returned nothing.
+    const ranked = (await this.rank(q.query, mode)).filter(({ id }) => {
+      const e = this.entries.get(id);
+      return !!e && this.matchesFilters(e, q);
+    });
     const best = ranked[0]?.score ?? 0;
     const out: MemeResult[] = [];
     for (const { id, score, confident } of ranked) {
       if (score < best * 0.35) break;
-      const e = this.entries.get(id);
-      if (!e || !this.matchesFilters(e, q)) continue;
+      const e = this.entries.get(id)!;
       out.push({ ...entryToResult(e), score: Math.round(score * 1000) / 1000, confidence: confident ? 'high' : 'low' });
       if (out.length >= q.limit) break;
     }

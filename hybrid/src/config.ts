@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { SOURCES, type SourceName } from './types.ts';
 
-export const VERSION = '0.2.2';
+export const VERSION = '0.3.0';
 export const USER_AGENT = `grep-meme/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
 
 /**
@@ -65,6 +65,12 @@ export const keys = {
   freesound: env('GREP_MEME_FREESOUND_KEY') ?? env('FREESOUND_API_KEY'),
 };
 
+/** A positive number from an env var, or the default (e.g. GREP_MEME_TIMEOUT_MS=8s used to give NaN). */
+function positive(v: string | undefined, def: number): number {
+  const n = Number(v);
+  return v !== undefined && Number.isFinite(n) && n > 0 ? n : def;
+}
+
 function parseSources(): Set<SourceName> | undefined {
   const v = env('GREP_MEME_SOURCES');
   if (!v) return undefined;
@@ -95,7 +101,7 @@ export const settings = {
   cutout: flag('GREP_MEME_CUTOUT', true),
   cutoutModel: env('GREP_MEME_CUTOUT_MODEL') ?? 'onnx-community/ormbg-ONNX',
   cutoutDtype: env('GREP_MEME_CUTOUT_DTYPE') ?? 'uint8',
-  timeoutMs: Number(env('GREP_MEME_TIMEOUT_MS') ?? 8000),
+  timeoutMs: positive(env('GREP_MEME_TIMEOUT_MS'), 8000),
 };
 
 interface State {

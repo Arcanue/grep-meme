@@ -3,7 +3,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync } from 'node:fs';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const USER_AGENT = `grep-meme-packs/${VERSION} (+https://github.com/cyvenus/grep-meme)`;
 
 /** Canonical remote registry + blocklist (raw GitHub). Mirrors can be added with GREP_MEME_PACKS_REGISTRY. */
@@ -60,6 +60,12 @@ export function ensureDir(p: string): string {
 export const RIGHTS = ['unverified', 'creator-contributed', 'open-license', 'original', 'public-domain'] as const;
 export type Rights = (typeof RIGHTS)[number];
 
+/** A positive number from an env var, or the default (a value like "8s" used to give NaN). */
+function positive(v: string | undefined, def: number): number {
+  const n = Number(v);
+  return v !== undefined && Number.isFinite(n) && n > 0 ? n : def;
+}
+
 export const settings = {
   /**
    * Registries to read, in priority order. Each is a URL or local path to a registry.json.
@@ -87,9 +93,9 @@ export const settings = {
   ffmpeg: env('GREP_MEME_FFMPEG'),
   hfEndpoint: (env('HF_ENDPOINT') ?? 'https://huggingface.co').replace(/\/+$/, ''),
   hfToken: env('HF_TOKEN') ?? env('GREP_MEME_HF_TOKEN'),
-  timeoutMs: Number(env('GREP_MEME_TIMEOUT_MS') ?? 15_000),
+  timeoutMs: positive(env('GREP_MEME_TIMEOUT_MS'), 15_000),
   /** How long cached registry/blocklist copies stay fresh (ms). */
-  registryTtlMs: Number(env('GREP_MEME_PACKS_REGISTRY_TTL_MS') ?? 6 * 3600_000),
+  registryTtlMs: positive(env('GREP_MEME_PACKS_REGISTRY_TTL_MS'), 6 * 3600_000),
 };
 
 export function rightsRank(r: Rights | undefined): number {

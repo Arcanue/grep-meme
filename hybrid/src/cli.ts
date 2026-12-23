@@ -31,6 +31,7 @@ Find and prepare single memes:
                                                    [--cutout] [--label "TEXT"] [--label-at top|bottom]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
+                                                   [--delogo x,y,w,h] [--crop-subject]
   sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
   add                         Add an entry to the index (interactive flags or --from file.yaml)
                                 --title --kind --description --tags a,b --quote --lang --region --search --url
@@ -42,8 +43,21 @@ Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_H
      GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_CUTOUT=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
 Docs: https://github.com/cyvenus/grep-meme`;
 
+function parseBox(v?: string): { x: number; y: number; w: number; h: number } | undefined {
+  if (!v) return undefined;
+  const n = v.split(/[,x: ]+/).map(Number);
+  if (n.length !== 4 || n.some((x) => !Number.isFinite(x))) throw new Error(`--delogo must be x,y,w,h (source pixels), got "${v}"`);
+  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
+}
+
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
-const numOpt = (v?: string | boolean) => (typeof v === 'string' && v !== '' ? Number(v) : undefined);
+const numOpt = (v?: string | boolean): number | undefined => {
+  if (typeof v !== 'string' || v === '') return undefined;
+  const n = Number(v);
+  // "--start abc" used to pass NaN straight to ffmpeg ("Error parsing options"), "--limit abc" gave no results.
+  if (!Number.isFinite(n)) throw new Error(`Expected a number, got "${v}"`);
+  return n;
+};
 
 async function main(): Promise<void> {
   const [cmd = process.stdin.isTTY ? 'help' : 'mcp', ...rest] = process.argv.slice(2);
@@ -63,7 +77,7 @@ async function main(): Promise<void> {
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
       overwrite: { type: 'boolean' }, transcript: { type: 'string' }, scenes: { type: 'string' }, size: { type: 'string' }, duration: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
-      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, delogo: { type: 'string' }, 'crop-subject': { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
@@ -184,6 +198,8 @@ async function main(): Promise<void> {
         cutout: !!o.cutout,
         label: s('label'),
         labelAt: s('label-at') as never,
+        delogo: parseBox(s('delogo')),
+        tight: !!o['crop-subject'],
         aspect: s('aspect'),
         fit: s('fit') as never,
         width: numOpt(o.width),
@@ -210,6 +226,12 @@ async function main(): Promise<void> {
       console.log(`grep-meme v${VERSION}   home: ${paths.home}\n`);
       for (const st of sourceStatus()) {
         console.log(`${st.enabled ? '\x1b[32m✔\x1b[0m' : '\x1b[2m✘\x1b[0m'} ${st.name.padEnd(11)} ${st.kinds.join(',').padEnd(26)} ${st.enabled ? '' : `\x1b[33m${st.reason ?? ''}\x1b[0m`}\n    \x1b[2m${st.about}\x1b[0m`);
+      }
+      const { getIndex } = await import('./index/load.ts');
+      const issues = getIndex().issues;
+      if (issues.length) {
+        console.log(`\n\x1b[33m${issues.length} index file(s) could not be loaded:\x1b[0m`);
+        for (const i of issues.slice(0, 20)) console.log(`  ${i.file}: ${i.message}`);
       }
       console.log(`\nffmpeg:  ${ff.ffmpeg ?? '\x1b[31mmissing\x1b[0m'}\nffprobe: ${ff.ffprobe ?? '\x1b[31mmissing\x1b[0m'}\nyt-dlp:  ${yt}\nsemantic search: ${settings.semantic ? `on (${settings.embeddingModel})` : 'off'}`);
       return;

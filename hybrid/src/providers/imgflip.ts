@@ -19,7 +19,11 @@ async function templates() {
   if (cache && Date.now() - cache.at < 24 * 3600_000) return cache;
   const res = await getJson<{ success: boolean; data?: { memes?: ImgflipMeme[] } }>('https://api.imgflip.com/get_memes');
   const memes = res.data?.memes ?? [];
-  const mini = new MiniSearch({ fields: ['name'], storeFields: [], searchOptions: { fuzzy: 0.25, prefix: true } });
+  const mini = new MiniSearch({ fields: ['name'], storeFields: [], searchOptions: {
+    // Very short words match too much. What only looks alike ("chi", "child") goes last in mergeResults.
+    fuzzy: (term: string) => (term.length >= 4 ? 0.25 : false),
+    prefix: (term: string) => term.length >= 3,
+  } });
   mini.addAll(memes.map((m) => ({ id: m.id, name: m.name })));
   cache = { at: Date.now(), memes, mini };
   return cache;

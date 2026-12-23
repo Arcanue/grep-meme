@@ -1,5 +1,6 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { ensureDir, paths } from './config.ts';
+import { writeFileAtomic } from './util.ts';
 
 /**
  * What grep-meme learned from past edits: which video really is a given meme, which ones were wrong,
@@ -23,9 +24,7 @@ const MAX_USED = 500;
 
 /** Replace a JSON file in one step, so a crash or a parallel read never sees half of it. */
 export function writeJsonAtomic(file: string, value: unknown, indent?: number): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, indent));
-  renameSync(tmp, file);
+  writeFileAtomic(file, JSON.stringify(value, null, indent));
 }
 
 function read(): Memory {

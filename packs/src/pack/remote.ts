@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ensureDir, paths, settings } from '../config.ts';
-import { compareVersions, getJson, hash, isUrl, log } from '../util.ts';
+import { compareVersions, getJson, hash, isUrl, log, writeFileAtomic } from '../util.ts';
 import {
   BlocklistSchema,
   RegistrySchema,
@@ -31,7 +31,7 @@ async function cachedJson(src: string, force = false): Promise<{ data: unknown; 
   if (!settings.offline) {
     try {
       const data = await getJson(src, 10_000);
-      writeFileSync(cacheFile, JSON.stringify(data));
+      writeFileAtomic(cacheFile, JSON.stringify(data));
       return { data, from: 'network' };
     } catch (e) {
       log(`could not fetch ${src}: ${(e as Error).message}`);
@@ -121,6 +121,8 @@ function bundledBlocklist(): Blocklist {
 
 let blockCache: BlockIndex = new BlockIndex(bundledBlocklist().entries);
 let blockLoaded = false;
+/** When a list could not be read: ask again after a while, not never and not on every call. */
+let blockRetryAt = 0;
 
 /** Current blocklist (bundled copy until refreshBlocklist() has run). Sync for hot paths. */
 export function blocklist(): BlockIndex {
@@ -129,16 +131,21 @@ export function blocklist(): BlockIndex {
 
 /** Union of the bundled blocklist and every configured remote/local blocklist. */
 export async function refreshBlocklist(force = false): Promise<BlockIndex> {
-  if (blockLoaded && !force) return blockCache;
+  if (!force && (blockLoaded || Date.now() < blockRetryAt)) return blockCache;
+  let missing = false;
   const entries: BlockEntry[] = [...bundledBlocklist().entries];
   for (const src of settings.blocklists) {
     const got = await cachedJson(src, force);
-    if (!got) continue;
+    if (!got) {
+      missing = true;
+      continue;
+    }
     const r = BlocklistSchema.safeParse(got.data);
     if (r.success) entries.push(...r.data.entries);
     else log(`invalid blocklist ${src}: ${formatIssues(r.error).join('; ')}`);
   }
   blockCache = new BlockIndex(entries);
-  blockLoaded = true;
+  blockLoaded = !missing || settings.offline;
+  blockRetryAt = Date.now() + 5 * 60_000;
   return blockCache;
 }

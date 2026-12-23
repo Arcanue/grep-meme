@@ -8,6 +8,7 @@ import { findFfmpeg, findYtdlp } from './media/bin.ts';
 import { fetchMeme } from './media/fetch.ts';
 import { ALL_FORMATS, prepareMeme } from './media/prep.ts';
 import { previewLocal, previewMeme } from './media/preview.ts';
+import { getIndex } from './index/load.ts';
 import { getLocalSearch } from './search/local.ts';
 import { castBeats, describeCast } from './edit/cast.ts';
 import { describePlacement, placeMemes } from './edit/deliver.ts';
@@ -183,7 +184,7 @@ export function createServer(): McpServer {
         end: z.number().positive().optional().describe('Trim end in seconds.'),
         dest_dir: z.string().optional().describe('Absolute path or path relative to the server cwd to copy the file into.'),
         filename: z.string().optional().describe('Filename for the copy (extension added if missing).'),
-        max_height: z.number().int().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
+        max_height: z.number().int().positive().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
         audio: z.boolean().optional().describe('Also save an mp3 of the audio next to a video result (default true).'),
       },
       annotations: { openWorldHint: true },
@@ -203,7 +204,7 @@ export function createServer(): McpServer {
     {
       title: 'Prepare meme for editing',
       description:
-        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto"), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
+        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto") and crop to the subject (crop:"subject"), blur a box (delogo), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
       inputSchema: {
         input: z.string().describe('Path to a local file (e.g. the path returned by fetch_meme).'),
         output: z.string().optional().describe('Output path. Default: next to the input with a suffix, or in the grep-meme cache if the input is a cached file.'),
@@ -217,11 +218,16 @@ export function createServer(): McpServer {
         cutout: z.boolean().optional().describe('Still pictures: take the background away (use png or webp output).'),
         label: z.string().max(80).optional().describe('Words drawn on the picture, white with a black outline, in any script.'),
         label_at: z.enum(['top', 'bottom']).optional().describe('Default bottom.'),
+        delogo: z
+          .object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
+          .optional()
+          .describe('Blur a box of the picture into its surroundings, in source pixels, e.g. a channel logo that covers the joke. Find it with preview_meme on the local file and look at the result.'),
+        crop: z.enum(['subject']).optional().describe('"subject": after keying, crop to the subject instead of keeping the whole, mostly empty, green-screen frame.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
-        width: z.number().int().optional(),
-        height: z.number().int().optional(),
-        fps: z.number().optional(),
+        width: z.number().int().positive().max(8192).optional(),
+        height: z.number().int().positive().max(8192).optional(),
+        fps: z.number().positive().max(240).optional(),
         speed: z.number().min(0.25).max(4).optional(),
         loudnorm: z.boolean().optional().describe('Normalise to -16 LUFS so the meme sits well in a mix.'),
         volume_db: z.number().min(-40).max(20).optional().describe('Gain in dB, e.g. -6. Applied before loudnorm, which mostly cancels it, so use one or the other.'),
@@ -245,6 +251,8 @@ export function createServer(): McpServer {
           cutout: a.cutout,
           label: a.label,
           labelAt: a.label_at,
+          delogo: a.delogo,
+          tight: a.crop === 'subject',
           aspect: a.aspect,
           fit: a.fit,
           width: a.width,
@@ -284,6 +292,8 @@ export function createServer(): McpServer {
         sources: sourceStatus(),
         binaries: { ffmpeg: ff.ffmpeg ?? 'MISSING — needed for fetch/prepare', ffprobe: ff.ffprobe ?? 'MISSING', ytdlp },
         index_entries: getLocalSearch().size,
+        // Entries that failed to load (YAML/schema errors) used to vanish silently.
+        ...(getIndex().issues.length ? { index_problems: getIndex().issues.slice(0, 20) } : {}),
         semantic_search: settings.semantic,
         home: paths.home,
         personal_index: paths.userIndex,

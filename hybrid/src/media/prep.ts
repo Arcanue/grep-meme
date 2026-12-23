@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
@@ -24,6 +24,13 @@ export const ASPECTS: Record<string, [number, number]> = {
   '4:3': [1440, 1080],
 };
 
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PrepOptions {
   input: string;
   /** Explicit output path. Otherwise <outDir>/<input-name>.<suffix>.<format>. */
@@ -40,6 +47,8 @@ export interface PrepOptions {
   despill?: boolean;
   /** Remove letterbox / black bars (cropdetect). */
   autoCrop?: boolean;
+  /** Blur this box, in source pixels, into its surroundings (ffmpeg delogo). */
+  delogo?: Box;
   aspect?: string;
   /** cover = fill and crop, contain = pad, blur = whole frame over a blurred copy of itself. */
   fit?: 'cover' | 'contain' | 'blur';
@@ -66,7 +75,7 @@ export interface PrepOptions {
   labelMargin?: number;
   /** Transparent pictures: make room for the words next to the picture instead of covering it. */
   labelOutside?: boolean;
-  /** With chromaKey: crop to the subject, so a small figure on a big green screen isn't placed tiny. */
+  /** With chromaKey or a transparent source: crop to the subject, so a small figure on a big green screen isn't placed tiny. */
   tight?: boolean;
 }
 
@@ -133,12 +142,19 @@ async function detectCrop(input: string, start = 0): Promise<string | undefined>
   return all.at(-1)?.[1];
 }
 
+/** Clamp a box into the frame for ffmpeg delogo (which rejects boxes touching the edge). */
+export function clampBox(b: Box, width: number, height: number): Box {
+  const x = Math.max(1, Math.min(width - 3, Math.round(b.x)));
+  const y = Math.max(1, Math.min(height - 3, Math.round(b.y)));
+  return { x, y, w: Math.max(2, Math.min(width - x - 2, Math.round(b.w))), h: Math.max(2, Math.min(height - y - 2, Math.round(b.h))) };
+}
+
 /** Where anything is visible after keying, over the whole window. (cropdetect averages rows, so it misses small figures.) */
 async function subjectBox(input: string, start: number, seconds: number, keyed: string[], size: { width: number; height: number }): Promise<{ w: number; h: number; x: number; y: number } | undefined> {
   const { ffmpeg } = requireFfmpeg();
   const W = 160;
   const H = Math.max(2, Math.round((W * size.height) / size.width));
-  const buf = await runBuffer(ffmpeg, ['-v', 'error', '-ss', String(start), ...inputArgs(input), '-t', String(seconds), '-vf', [...keyed, 'alphaextract', 'fps=6', `scale=${W}:${H}:flags=area`].join(','), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], 60_000).catch(() => undefined);
+  const buf = await runBuffer(ffmpeg, ['-v', 'error', '-ss', String(start), ...inputArgs(input), '-t', String(seconds), '-vf', [...keyed, 'alphaextract', `fps=${seconds > 30 ? 2 : 6}`, `scale=${W}:${H}:flags=area`].join(','), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], 5 * 60_000).catch(() => undefined);
   if (!buf?.length) return undefined;
   let [left, right, top, bottom] = [W, -1, H, -1];
   for (let f = 0; f + W * H <= buf.length; f += W * H) {
@@ -161,6 +177,43 @@ async function subjectBox(input: string, start: number, seconds: number, keyed: 
 /** Filter that widens or folds any sound to stereo without changing how loud it is heard. */
 export const toStereo = (channels?: number): string => (channels === 1 ? 'pan=stereo|c0=c0|c1=c0' : 'aformat=channel_layouts=stereo');
 
+const LOUDNORM = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+
+/**
+ * First pass of two-pass loudnorm: measure the (trimmed, sped-up, gain-adjusted) audio. Single-pass
+ * loudnorm adapts as it goes and is noticeably off on the 1–5 s clips memes usually are; feeding the
+ * measurement back in (linear mode) lands on target. Returns undefined when the audio can't be
+ * measured (e.g. pure silence → -inf), in which case the caller falls back to single pass.
+ */
+export async function measureLoudness(input: string, preFilters: string[], start?: number, end?: number): Promise<string | undefined> {
+  const { ffmpeg } = requireFfmpeg();
+  const args = ['-hide_banner', '-nostats', '-v', 'info'];
+  if (start !== undefined) args.push('-ss', String(start));
+  if (end !== undefined) args.push('-to', String(end));
+  args.push(...inputArgs(input), '-vn', '-af', [...preFilters, `${LOUDNORM}:print_format=json`].join(','), '-f', 'null', '-');
+  const r = await run(ffmpeg, args, { timeoutMs: 5 * 60_000 });
+  if (r.code !== 0) return undefined;
+  const m = /\{[^{}]*"input_i"[^{}]*\}/.exec(r.stderr);
+  if (!m) return undefined;
+  try {
+    const j = JSON.parse(m[0]) as Record<string, string>;
+    const v = ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset'].map((k) => Number(j[k]));
+    if (!v.every(Number.isFinite)) return undefined;
+    const [i, tp, lra, thresh, offset] = v as [number, number, number, number, number];
+    return `${LOUDNORM}:measured_I=${i}:measured_TP=${tp}:measured_LRA=${lra}:measured_thresh=${thresh}:offset=${offset}:linear=true`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The useful part of ffmpeg's stderr: the first error-looking lines plus the last line. */
+export function ffmpegError(stderr: string): string {
+  const lines = stderr.split('\n').map((l) => l.trim()).filter(Boolean);
+  const errs = lines.filter((l) => /error|invalid|no such|not found|unable|could not|does not|unknown|failed/i.test(l));
+  const pick = [...new Set([...errs.slice(0, 3), lines.at(-1) ?? ''])].filter(Boolean);
+  return pick.join(' | ').slice(0, 1200) || '(no output)';
+}
+
 function atempoChain(speed: number): string[] {
   const out: string[] = [];
   let s = speed;
@@ -168,6 +221,11 @@ function atempoChain(speed: number): string[] {
   while (s < 0.5) { out.push('atempo=0.5'); s /= 0.5; }
   out.push(`atempo=${s.toFixed(4)}`);
   return out;
+}
+
+/** Also true for another spelling of the path (a link, or other upper and lower case on Mac and Windows). */
+function sameFile(a: string, b: string): boolean {
+  return existsSync(b) && realpathSync.native(a) === realpathSync.native(b);
 }
 
 function defaultOut(o: PrepOptions, fmt: OutFormat): string {
@@ -242,6 +300,13 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
   if (!existsSync(input)) throw new Error(`Input not found: ${input}`);
   const src = await probe(input);
   const notes: string[] = [];
+  for (const [k, v] of [['start', o.start], ['end', o.end]] as const) {
+    if (v !== undefined && (!Number.isFinite(v) || v < 0)) throw new Error(`${k} must be a number of seconds ≥ 0, got ${v}`);
+  }
+  if (o.start !== undefined && o.end !== undefined && o.end <= o.start) throw new Error(`end (${o.end}s) must be after start (${o.start}s).`);
+  if (o.start !== undefined && src.duration !== undefined && o.start >= src.duration) {
+    throw new Error(`start (${o.start}s) is past the end of the clip (${src.duration}s long).`);
+  }
 
   const outExt = o.output ? (extname(o.output).slice(1).toLowerCase() as OutFormat) : undefined;
   let fmt: OutFormat = o.format ?? (outExt && (ALL_FORMATS as readonly string[]).includes(outExt) ? outExt : undefined) ?? ((extname(input).slice(1).toLowerCase() as OutFormat) || 'mp4');
@@ -292,6 +357,12 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
 
   if (src.hasVideo && !isAudioOut) {
     if (speed !== 1) vf.push(`setpts=PTS/${speed}`);
+    // Watermark removal works in source pixels, so it goes before any crop.
+    if (o.delogo && src.width && src.height) {
+      const { x, y, w, h } = clampBox(o.delogo, src.width, src.height);
+      notes.push(`blurred the box ${x},${y} ${w}x${h}: look at the result`);
+      vf.push(`delogo=x=${x}:y=${y}:w=${w}:h=${h}`);
+    }
     if (o.autoCrop) {
       const crop = await detectCrop(input, start);
       if (crop && src.width && src.height && looksLikeBars(crop, src.width, src.height)) {
@@ -307,14 +378,16 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
         const kind = parseInt(keyColor.slice(4, 6), 16) >= parseInt(keyColor.slice(6, 8), 16) ? 'green' : 'blue';
         vf.push(`despill=type=${kind}`);
       }
-      if (o.tight && src.width && src.height) {
-        const box = await subjectBox(input, start, Math.min(10, (outDur ?? 3) * speed), vf.filter((f) => !f.startsWith('setpts')), size);
-        if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
-          cutOffBelow = box.y + box.h >= size.height * 0.985;
-          vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
-          size = { width: box.w, height: box.h };
-        }
-      }
+    }
+    if (o.tight && !alpha) notes.push('cropping to the subject needs transparency (chroma_key, or a source that has it): skipped');
+    else if (o.tight && src.width && src.height) {
+      const seen = [...vf.filter((f) => !f.startsWith('setpts')), ...(keyColor ? [] : ['format=yuva444p'])];
+      const box = await subjectBox(input, start, (outDur ?? 3) * speed, seen, size);
+      if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
+        cutOffBelow = box.y + box.h >= size.height * 0.985;
+        vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
+        size = { width: box.w, height: box.h };
+      } else notes.push(box ? 'not cropped: the subject already fills most of the frame' : 'not cropped: no subject found');
     }
     let W = o.width;
     let H = o.height;
@@ -370,7 +443,14 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
     if (o.stereo && src.channels !== 2) af.push(toStereo(src.channels));
     if (speed !== 1) af.push(...atempoChain(speed));
     if (o.volume) af.push(`volume=${o.volume}dB`);
-    if (o.loudnorm) af.push('loudnorm=I=-16:TP=-1.5:LRA=11');
+    // loudnorm upsamples internally (to 192 kHz) and passes that rate through unless told otherwise,
+    // which gave 96 kHz AAC files. Resample back to a standard rate.
+    if (o.loudnorm) {
+      // Two-pass for anything up to 10 minutes (one extra audio-only decode); single pass beyond that.
+      const measured = outDur === undefined || outDur <= 600 ? await measureLoudness(input, [...af], o.start, o.end) : undefined;
+      if (!measured) notes.push('loudnorm: single pass (could not measure the audio first)');
+      af.push(measured ?? LOUDNORM, 'aresample=48000');
+    }
     if (o.fadeIn) af.push(`afade=t=in:st=0:d=${o.fadeIn}`);
     if (o.fadeOut && outDur) af.push(`afade=t=out:st=${Math.max(0, outDur - o.fadeOut).toFixed(3)}:d=${o.fadeOut}`);
   }
@@ -389,8 +469,20 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
 
-  const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });
-  if (r.code !== 0) throw new Error(`ffmpeg failed: ${r.stderr.slice(-800)}`);
-  const info = await probe(out);
-  return { path: out, format: fmt, keyColor, info, notes, ...(cutOffBelow ? { cutOffBelow } : {}) };
+  if (sameFile(input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
+  // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
+  // a killed or failed encode used to leave a truncated file under the final name, which callers (the
+  // fetch cache) then treated as done forever.
+  const tmpOut = join(dirname(out), `.${basename(out, extname(out))}.${Math.random().toString(36).slice(2, 8)}.partial${extname(out)}`);
+  args[args.length - 1] = tmpOut;
+  try {
+    const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });
+    if (r.code !== 0) throw new Error(`ffmpeg failed: ${ffmpegError(r.stderr)}`);
+    const info = await probe(tmpOut);
+    if (!info.hasVideo && !info.hasAudio) throw new Error('ffmpeg produced an empty file (is start past the end of the clip?)');
+    renameSync(tmpOut, out);
+    return { path: out, format: fmt, keyColor, info, notes, ...(cutOffBelow ? { cutOffBelow } : {}) };
+  } finally {
+    rmSync(tmpOut, { force: true });
+  }
 }

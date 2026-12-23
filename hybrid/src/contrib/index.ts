@@ -5,8 +5,8 @@ import { USER_AGENT, ensureDir, paths } from '../config.ts';
 import { directPicture, loadIndex, walkYaml, parseEntryFile } from '../index/load.ts';
 import { IndexEntrySchema, KIND_DIRS, type IndexEntry, type IndexEntryInput } from '../index/schema.ts';
 import { scoreCandidate, weakTitle, whyFailed, ytSearchDeep } from '../providers/youtube.ts';
-import { mapLimit, overlap, slugify } from '../util.ts';
-import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
+import { hash, mapLimit, overlap, slugify } from '../util.ts';
+import { runYtdlp } from '../media/bin.ts';
 import { allConfirmed, type ConfirmedPick } from '../memory.ts';
 
 export interface AddResult {
@@ -17,12 +17,21 @@ export interface AddResult {
   next: string;
 }
 
+/**
+ * Id from the title. Titles in scripts the slug can't keep (Tamil, Telugu…) used to become "meme" (so
+ * the second one collided) or fail validation: fall back to "meme-<hash>" so each stays unique.
+ */
+function autoId(title: string): string {
+  const slug = slugify(title, 70);
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug !== 'meme' ? slug : `meme-${hash(title, 8)}`;
+}
+
 /** Normalise free-form input into a valid entry (id from title, sorted unique tags, etc). */
 export function normalizeEntry(input: Partial<IndexEntryInput> & { title: string }): IndexEntry {
   const tags = [...new Set((input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))];
   const raw = {
     ...input,
-    id: input.id ?? slugify(input.title, 70),
+    id: input.id ?? autoId(input.title),
     tags: tags.length ? tags : [input.kind ?? 'meme'],
     emotions: input.emotions?.map((e) => e.trim().toLowerCase()),
     language: input.language?.toLowerCase(),
@@ -66,8 +75,7 @@ export async function verifySource(entry: IndexEntry): Promise<LinkCheck> {
       return r.ok && type.startsWith('image/') ? { ok: true, detail: `picture ok: ${type}` } : { ok: false, detail: `picture failed: HTTP ${r.status} ${type}` };
     }
     if (entry.source.url) {
-      const bin = await findYtdlp();
-      const r = await run(bin, [...ytdlpBaseArgs(), '--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], { timeoutMs: 60_000 });
+      const r = await runYtdlp(['--simulate', '--print', '%(duration)s|%(title)s', entry.source.url], 60_000);
       if (r.code === 0) {
         const length = Number.parseFloat(r.stdout);
         if (Math.max(entry.source.start ?? 0, (entry.source.end ?? 0) - 0.5) > length) return { ok: false, detail: `pinned window ends at ${entry.source.end}s, but the video is ${length}s long` };

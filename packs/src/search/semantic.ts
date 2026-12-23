@@ -1,16 +1,23 @@
 // Ported from grep-meme (hybrid) src/search/semantic.ts (shares the ~/.grep-meme/models cache).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureDir, paths, settings } from '../config.ts';
-import { hash, log } from '../util.ts';
+import { hash, log, writeFileAtomic } from '../util.ts';
 
 type Extractor = (texts: string[], opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ data: Float32Array; dims: number[] }>;
 
 let extractorPromise: Promise<Extractor | null> | undefined;
+let failedAt = 0;
 
 /** Lazily load a small local embedding model (downloaded once to ~/.grep-meme/models). */
 export function loadEmbedder(): Promise<Extractor | null> {
   if (!settings.semantic) return Promise.resolve(null);
+  // A failed load (e.g. a network blip while the model downloads) is retried after a minute instead of
+  // disabling semantic search until the server restarts.
+  if (extractorPromise && failedAt && Date.now() - failedAt > 60_000) {
+    extractorPromise = undefined;
+    failedAt = 0;
+  }
   extractorPromise ??= (async () => {
     try {
       const t = Date.now();
@@ -20,7 +27,8 @@ export function loadEmbedder(): Promise<Extractor | null> {
       log(`embedding model ${settings.embeddingModel} ready in ${Date.now() - t}ms`);
       return ex;
     } catch (e) {
-      log(`semantic search disabled (model failed to load): ${(e as Error).message}`);
+      log(`semantic search unavailable for now (model failed to load; will retry): ${(e as Error).message}`);
+      failedAt = Date.now();
       return null;
     }
   })();
@@ -87,14 +95,21 @@ export class SemanticIndex {
         });
         try {
           ensureDir(paths.cache);
-          writeFileSync(this.cacheFile, JSON.stringify(disk));
+          writeFileAtomic(this.cacheFile, JSON.stringify(disk));
         } catch {}
       } else if (!(await loadEmbedder())) {
         return false;
       }
       return true;
     })();
-    return this.ready;
+    const ready = this.ready;
+    // Don't memoise a failure: the next search may find the model loadable again.
+    const forget = () => {
+      if (this.ready === ready) this.ready = undefined;
+    };
+    // The caller gets the error; here it only must not end the process as an unhandled rejection.
+    void ready.then((ok) => void (ok || forget()), forget);
+    return ready;
   }
 
   /** Returns ids sorted by similarity, or null if semantic search is unavailable. */
