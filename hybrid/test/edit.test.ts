@@ -477,7 +477,7 @@ test('nothing hangs over into the ending', () => {
   ];
   const end = beat({ id: 'e', place: 'ending', asset: asset({ id: 'd' }) });
   const t = compile(plan([...late, end]));
-  assert.deepEqual(t.issues, []);
+  assert.deepEqual(t.issues.map((i) => `${i.level} ${i.beat}: ${i.message.split('.').slice(0, 2).join('.')}`), ['warning s: The ending cuts off its last 1.9s']);
   for (const i of t.items.filter((x) => x.beat !== 'e')) near(i.at + i.hold, 20);
   assert.deepEqual([t.items.at(-1)!.beat, t.items.at(-1)!.at], ['e', 20]);
   // Too little of it is left to be seen: say so.
@@ -493,4 +493,34 @@ test('an opening is short, an ending may take its time', () => {
   assert.match(messages('opening', 6), /people leave an opening after about 4s/);
   assert.equal(messages('ending', 10), '');
   assert.match(messages('ending', 12), /an ending drags after about 10s/);
+});
+
+test('what has no room before the ending is an error, not a flash on top of it', () => {
+  const end = beat({ id: 'e', place: 'ending', asset: asset({ id: 'd' }) });
+  const p = plan([
+    beat({ id: 'sticker', role: 'overlay', at: 20, asset: asset({ id: 'a' }) }),
+    // One second of silence in front: nothing of it would be heard.
+    beat({ id: 'boom', role: 'sound', at: 19.99, asset: asset({ id: 'b', duration: 1.6, onset: 1 }) }),
+    end,
+  ]);
+  const t = compile(p);
+  assert.deepEqual(t.issues.filter((i) => i.level === 'error').map((i) => i.beat), ['sticker', 'boom']);
+  assert.deepEqual(t.items.map((i) => i.beat), ['e']);
+});
+
+test('a cutaway that ends a frame after the film does not collide with the ending', () => {
+  const p = plan([beat({ id: 'm', afterLine: 2, asset: asset({ duration: 2.5, hasAudio: false }) }), beat({ id: 'e', place: 'ending', asset: asset({ id: 'd' }) })]);
+  p.video.canvas = { ...canvas, duration: 8.012 };
+  p.video.lines[1]!.end = 5.48;
+  const t = compile(p);
+  assert.deepEqual(t.issues, []);
+  near(t.items[0]!.at + t.items[0]!.hold, t.items[1]!.at);
+});
+
+test('a green-screen clip that moved away from its background picture says so', () => {
+  const at = (freeze: number, o: Partial<Beat>) => compile(plan([beat({ id: 'g', asset: asset({ freeze }), ...o })])).issues.map((i) => i.message).join(' ');
+  assert.equal(at(19.9, { place: 'ending' }), '');
+  assert.match(at(19.9, { place: 'opening' }), /renew the picture/);
+  assert.match(at(3, { afterLine: 2 }), /renew the picture/);
+  assert.equal(at(3, { afterLine: 1 }), '');
 });

@@ -79,7 +79,8 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
     width: o.canvas?.width ?? info?.width ?? before?.width ?? 1920,
     height: o.canvas?.height ?? info?.height ?? before?.height ?? 1080,
     fps: o.canvas?.fps ?? info?.fps ?? before?.fps ?? 30,
-    duration: r3(o.canvas?.duration ?? info?.duration ?? spoken),
+    // Scenes can go on after the last word of a voice-over. Only a picture says how long the film is.
+    duration: r3(o.canvas?.duration ?? (info?.duration === undefined ? spoken : info.hasVideo ? info.duration : Math.max(info.duration, scenes?.at(-1)?.end ?? 0))),
   };
 
   let sound: [number, number][] = [];

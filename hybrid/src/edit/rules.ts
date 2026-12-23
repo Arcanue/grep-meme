@@ -43,6 +43,8 @@ const PLACE_HOLD: Record<Place, { ideal: number; max: number }> = {
   opening: { ideal: 2.5, max: 4 },
   ending: { ideal: 4, max: 10 },
 };
+/** A clip of 4 seconds at 29.97 fps measures 4.004: that is not too long. */
+export const HOLD_SLACK = 0.1;
 export const holdFor = (role: Role, style: Style, place?: Place) => (place && PLACE_HOLD[place]) || (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
 /** Narrated: a meme makes way for the next one, but only once it has been seen. */
 export const MIN_SEEN_SECONDS = 0.8;

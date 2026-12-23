@@ -98,7 +98,7 @@ Then `confirm` or `reject` with a reason. Rejections are remembered and replaced
 
 Look at the review picture. Each row is a beat: just before, its first frame, its last frame, just after. If the picture underneath changes in between, look at both. The reaction should not be on screen before the line it reacts to has finished, and nothing should cover a face or a caption. If you rendered the film elsewhere, pass that file as `review_file` and check it the same way.
 
-Move a beat with `offset` in `pick_memes`, or send it to `cast_memes` with another anchor and the same moment and queries; it keeps its clip. The opening and the ending take no `offset`. Then place again. Generated files are overwritten, so never edit them by hand.
+Move a beat with `offset` in `pick_memes`, or send it to `cast_memes` with another anchor and the same moment and queries; it keeps its clip as it was cut. The opening and the ending take no `offset`, and a clip that moves to or from one of them is picked again to get the right length. Then place again. Generated files are overwritten, so never edit them by hand.
 
 ### 7. Show the draft and ask
 

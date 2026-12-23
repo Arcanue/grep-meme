@@ -1,4 +1,4 @@
-import { DEFAULT_VOICE_LUFS, DUCK_DB, HOLD, LEVEL, MIN_SEEN_SECONDS, PEAK_CEILING_DB, TIMING, ZOOM_SCALE, budget, holdFor, isCleared, overlayBox } from './rules.ts';
+import { DEFAULT_VOICE_LUFS, DUCK_DB, HOLD, HOLD_SLACK, LEVEL, MIN_SEEN_SECONDS, PEAK_CEILING_DB, TIMING, ZOOM_SCALE, budget, holdFor, isCleared, overlayBox } from './rules.ts';
 import { clock, r3, wordTime } from './transcript.ts';
 import type { Beat, Issue, Item, Line, MemePlan, Timeline, VideoMap } from './types.ts';
 
@@ -12,6 +12,9 @@ export function anchorOf(beat: Beat, video: VideoMap): { t: number; after: boole
   const word = beat.onWord ? wordTime(line, beat.onWord) : undefined;
   return { t: (word ?? line.start) + (beat.offset ?? 0), after: false, line };
 }
+
+/** The second of the film a green-screen clip stands on: the picture it interrupts. */
+export const freezeAt = (beat: Beat, video: VideoMap): number => Math.max(0, Math.min(anchorOf(beat, video)?.t ?? 0, video.canvas.duration - 0.1));
 
 /** Beats close together are one moment: a punch-in and its boom are one joke, not two. The opening and the ending don't count. */
 export function momentsOf(plan: MemePlan): number {
@@ -92,6 +95,8 @@ export function compile(plan: MemePlan): Timeline {
       if (plan.purpose === 'commercial' && !isCleared(a.rights)) err(beat.id, `"${a.title}" is ${a.rights}: not cleared for a commercial video.`);
     }
 
+    if (a?.freeze !== undefined && Math.abs(a.freeze - freezeAt(beat, video)) > 0.5) warn(beat.id, `It stands on the picture of the film at ${clock(a.freeze)}, but it now plays at ${clock(anchor.t)}. Pick the same clip again (its choice, url or file) to renew the picture.`);
+
     const hit = anchor.t + (anchor.after && !scenes ? TIMING.visualDelayFrames * frame : 0);
     let hold = r3(beat.role === 'zoom' ? (beat.hold ?? HOLD.zoom.ideal) : Math.min(beat.hold ?? a!.duration, a!.duration));
     const wanted = snap(beat.role === 'sound' ? hit - TIMING.soundLeadFrames * frame - a!.onset : hit);
@@ -120,9 +125,17 @@ export function compile(plan: MemePlan): Timeline {
     if (narrated && !beat.place && !beat.mode && left >= MIN_SEEN_SECONDS && (beat.role === 'overlay' || (beat.role === 'cutaway' && spokenAfter))) hold = r3(Math.min(hold, left));
     // Nothing hangs over into the ending: that clip has the screen and the sound to itself.
     const free = snap(canvas.duration) - srcAt;
-    if (ending && !beat.place && free < hold && (beat.role !== 'cutaway' || beat.mode === 'over')) {
-      if (free < Math.min(hold, MIN_SEEN_SECONDS) - frame) warn(beat.id, `Only ${Math.max(0, free).toFixed(1)}s of it plays before the ending starts. Move it earlier, or drop it.`);
-      hold = r3(Math.max(0, free));
+    const onTop = beat.role !== 'cutaway' || beat.mode === 'over' || (!beat.mode && srcAt + hold <= canvas.duration + frame);
+    if (ending && !beat.place && onTop && free < hold) {
+      // A sound can start with silence: what counts is how much of it is heard.
+      const lead = beat.role === 'sound' ? a!.onset : 0;
+      if (free - lead < Math.max(frame, Math.min(TIMING.flashSeconds, (hold - lead) / 2))) {
+        err(beat.id, 'There is no room for it before the ending starts. Move it earlier, or drop it.');
+        continue;
+      }
+      if (free - lead < Math.min(hold - lead, MIN_SEEN_SECONDS) - frame) warn(beat.id, `Only ${(free - lead).toFixed(1)}s of it plays before the ending starts. Move it earlier, or drop it.`);
+      else if (beat.role === 'sound' && hold - free > 0.25) warn(beat.id, `The ending cuts off its last ${(hold - free).toFixed(1)}s. Move it earlier, or use a shorter sound.`);
+      hold = r3(free);
     }
     const talkedOver = narrated && !beat.place && beat.role !== 'sound' && beat.mute === undefined && beat.mode !== 'insert' && spokenAfter;
     const audible = !!a?.hasAudio && !(beat.mute ?? talkedOver);
@@ -137,7 +150,7 @@ export function compile(plan: MemePlan): Timeline {
       if (mode === 'insert' && midway && !beat.place) warn(beat.id, `Pauses the video in the middle of a ${scenes ? 'scene' : 'line'}. Anchor it after a line instead.`);
     } else if (srcAt + hold > canvas.duration + 0.25) warn(beat.id, `Runs ${(srcAt + hold - canvas.duration).toFixed(1)}s past the end of the video and will be cut off.`);
     const longest = holdFor(beat.role, plan.style, beat.place).max;
-    if (hold > longest) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.place === 'opening' ? 'people leave an opening' : beat.place ? 'an ending drags' : `${beat.role}s stop being funny`} after about ${longest}s.`);
+    if (hold > longest + HOLD_SLACK) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.place === 'opening' ? 'people leave an opening' : beat.place ? 'an ending drags' : `${beat.role}s stop being funny`} after about ${longest}s.`);
 
     const item: Item = {
       beat: beat.id,

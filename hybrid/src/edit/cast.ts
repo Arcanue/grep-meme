@@ -215,7 +215,7 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
     Object.assign(beat, { candidates: old.candidates, picked: old.picked, asset: old.asset }, old.label ? { label: old.label } : {}, old.labelAt ? { labelAt: old.labelAt } : {}, old.cutout !== undefined ? { cutout: old.cutout } : {});
     if (!old.label) delete beat.label;
     kept.add(beat);
-    if (beat.place && !old.place) errors.add(`${beat.id} keeps the ${old.asset.duration}s it had on its line. Pick the same clip again to give it the length of an ${beat.place}.`);
+    if (beat.place !== old.place) errors.add(`${beat.id} keeps the ${old.asset.duration}s it was cut to for ${old.place ? `the ${old.place}` : 'its line'}. To cut it for its new place, pick the same clip again (its choice, url or file).`);
   }
 
   const pools = await mapLimit(cast, 3, async (beat) => {

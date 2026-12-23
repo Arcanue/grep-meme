@@ -298,6 +298,16 @@ test('an opening and an ending: short clips play in full, places can be swapped,
   assert.deepEqual(await lengths('mid.mp4', 'long.mp4'), [2.5, 4], 'too long: the best part');
   assert.deepEqual(await lengths('short.mp4', 'mid.mp4'), [3.4, 7], 'short enough: in full');
 
+  // Skipping the first moment doesn't cost the last one.
+  const later = await pickMemes({ dir: d, picks: [{ beat: 'open', file: own('short.mp4'), start: 0.4 }, { beat: 'end', start: 0.5 }] });
+  assert.deepEqual(later.plan.beats.map((b) => Math.round(b.asset!.duration * 10) / 10), [3, 6.5]);
+  await lengths('short.mp4', 'mid.mp4');
+
+  // A mistake in one part of a call leaves the other parts undone, not half done.
+  const files = () => loadPlan(d).beats.map((b) => [b.asset?.confirmed, existsSync(join(d, b.asset!.file))]);
+  await assert.rejects(pickMemes({ dir: d, reject: [{ beat: 'open' }], confirm: ['end'], picks: [{ beat: 'end', offset: 0.5 }] }), /takes no offset/);
+  assert.deepEqual(files(), [[false, true], [false, true]]);
+
   await pickMemes({ dir: d, confirm: ['open', 'end'] });
   const out = await placeMemes({ dir: d, render: 'draft' });
   assert.deepEqual(out.timeline.issues, []);
@@ -309,6 +319,7 @@ test('an opening and an ending: short clips play in full, places can be swapped,
   // Swapping both in one call works, and each keeps its clip.
   const swapped = await castBeats({ dir: d, beats: [{ ...open, place: 'ending' }, { ...end, place: 'opening' }] });
   assert.deepEqual(swapped.plan.beats.map((b) => [b.id, b.place, !!b.asset]).sort(), [['end', 'opening', true], ['open', 'ending', true]]);
+  assert.match(describeCast({ ...swapped, hasImage: false }), /end keeps the 7s it was cut to for the ending/);
 });
 
 test('a clip that moves from a line to the end keeps its cut, and says how to get all of it', { skip, timeout: 60_000 }, async () => {
@@ -322,7 +333,7 @@ test('a clip that moves from a line to the end keeps its cut, and says how to ge
   near(cut, 2.5, 0.1);
   const moved = await castBeats({ dir: d, beats: [{ ...b, place: 'ending' }] });
   assert.equal(moved.plan.beats[0]!.asset!.duration, cut);
-  assert.match(describeCast({ ...moved, hasImage: false }), /Pick the same clip again to give it the length of an ending/);
+  assert.match(describeCast({ ...moved, hasImage: false }), /keeps the 2\.\d+s it was cut to for its line/);
   near((await pickMemes({ dir: d, picks: [{ beat: 'x', file: seven }] })).plan.beats[0]!.asset!.duration, 7, 0.1);
 });
 
@@ -353,4 +364,11 @@ test('a pick that fails leaves the clip that was there', { skip, timeout: 60_000
   assert.equal(outcomes[0]!.ok, false, outcomes[0]!.detail);
   assert.equal(plan.beats[0]!.asset!.file, first);
   assert.ok(existsSync(join(d, first)));
+});
+
+test('a film goes on after the last word of its voice-over', { skip, timeout: 60_000 }, async () => {
+  const voice = join(root, 'voice.wav');
+  await ff('-f', 'lavfi', '-i', 'sine=f=300:d=4', voice);
+  const { plan } = await readVideo({ dir: join(root, 'longer'), video: voice, transcript: srt, scenes: [{ start: 0, end: 4, text: 'talk' }, { start: 4, end: 6.5, text: 'logo' }] });
+  assert.equal(plan.video.canvas.duration, 6.5);
 });

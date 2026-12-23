@@ -70,6 +70,7 @@ console.log(out);
   const entry = (id: string, title: string, source: object) => writeFileSync(join(home, 'index', 'clips', `${id}.yaml`), JSON.stringify({ id, title, kind: 'clip', description: 'A generated test pattern for tests.', tags: ['test'], source }));
   entry('test-wave', 'Test wave', { url: PIN, search: 'test wave', start: 5, end: 7 });
   entry('test-search', 'Another test wave', { search: 'test wave' });
+  entry('test-long', 'A long test wave', { url: THIRD, start: 1, end: 8 });
   getIndex(true);
 });
 
@@ -261,4 +262,33 @@ test('the link check reports a dead pin even though the search still finds somet
     const { ok, unchecked } = await verifySource(entry);
     assert.deepEqual([ok, unchecked], [false, true], message);
   }
+});
+
+test('a clip is cut for where it plays, also when it was confirmed somewhere else', { skip, timeout: 90_000 }, async () => {
+  const transcript = join(root, 'place.srt');
+  writeFileSync(transcript, '1\n00:00:01,000 --> 00:00:03,000\nIt broke.\n');
+  let n = 0;
+  /** A new video each time: only the memory of earlier edits carries over. */
+  const cut = async (choice: string, place?: 'opening' | 'ending', times: { start?: number; end?: number } = {}, confirm = false) => {
+    const dir = join(root, `place-${n++}`);
+    await readVideo({ dir, transcript, canvas: { width: 320, height: 180, fps: 25, duration: 8 } });
+    await castBeats({ dir, beats: [{ id: 'x', role: 'cutaway', moment: 'it broke', ...(place ? { place } : { after_line: 1 }) }] });
+    const { outcomes, plan } = await pickMemes({ dir, picks: [{ beat: 'x', choice, ...times }] });
+    assert.ok(outcomes[0]!.ok, outcomes[0]!.detail);
+    if (confirm) await pickMemes({ dir, confirm: ['x'] });
+    return plan.beats[0]!.asset!;
+  };
+  // The index knows 7 s of this one: too long in front, fine at the end.
+  const front = await cut('index:test-long', 'opening');
+  assert.ok(front.duration <= 2.7 && front.trim.start! >= 1 && front.trim.end! <= 8.1, JSON.stringify(front.trim));
+  near((await cut('index:test-long', 'ending', {}, true)).duration, 7, 'the ending');
+  assert.ok((await cut('index:test-long')).duration <= 2.7, 'confirmed as an ending, used on a line');
+
+  // Confirmed on a line, then used at the end: longer, from the same moment, and no more than the clip has.
+  const line = await cut('index:test-search', undefined, { start: 3, end: 5 }, true);
+  near(line.duration, 2, 'on the line');
+  const end = await cut('index:test-search', 'ending');
+  near(end.trim.start, 3, 'the same moment');
+  near(end.duration, 4, 'the length of an ending');
+  near((await cut('index:test-search')).duration, 2, 'on a line it stays as confirmed');
 });

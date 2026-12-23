@@ -102,6 +102,8 @@ export interface Asset {
   license?: string;
   rights: string;
   /** Someone looked at the frames and said yes. */
+  /** A green-screen clip that fills the screen stands on the picture of the film at this second. */
+  freeze?: number;
   confirmed: boolean;
 }
 
