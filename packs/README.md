@@ -41,7 +41,7 @@ Claude Code (from the grep-meme marketplace):
 Any other MCP client:
 
 ```json
-{ "mcpServers": { "grep-meme-packs": { "command": "npx", "args": ["-y", "grep-meme-packs@0.1.0", "mcp"] } } }
+{ "mcpServers": { "grep-meme-packs": { "command": "npx", "args": ["-y", "grep-meme-packs@0.1.1", "mcp"] } } }
 ```
 
 Requires Node ≥ 22.18 and **ffmpeg** for previews, prep and building (`brew install ffmpeg`).

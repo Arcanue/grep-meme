@@ -2,7 +2,7 @@
   "mcpServers": {
     "grep-meme-packs": {
       "command": "npx",
-      "args": ["-y", "grep-meme-packs@0.1.0", "mcp"],
+      "args": ["-y", "grep-meme-packs@0.1.1", "mcp"],
       "env": {
         "HF_TOKEN": "${HF_TOKEN}",
         "GREP_MEME_PACKS_MIN_RIGHTS": "${GREP_MEME_PACKS_MIN_RIGHTS}"

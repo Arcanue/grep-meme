@@ -1,6 +1,6 @@
 {
   "name": "grep-meme-packs",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Offline, self-hosted meme media packs for video agents: reaction clips with audio, GIFs, transparent stickers, meme SFX and templates (incl. Indian/Hinglish packs). Search, preview, fetch into Remotion/HyperFrames projects and prep with ffmpeg.",
   "author": {
     "name": "Arcanue",
