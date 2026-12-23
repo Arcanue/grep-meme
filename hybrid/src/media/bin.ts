@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
 import { ensureDir, paths, settings } from '../config.ts';
 import { download, log } from '../util.ts';
@@ -130,10 +130,32 @@ const YTDLP_HINT =
  */
 function ytdlpEnv(bin: string): NodeJS.ProcessEnv | undefined {
   if (process.platform === 'win32' || !bin.startsWith(paths.bin)) return undefined;
-  return { TMPDIR: ensureDir(join(paths.home, 'tmp')) };
+  const dir = ensureDir(join(paths.home, 'tmp'));
+  sweep(dir, () => true);
+  return { TMPDIR: dir };
+}
+
+const sweptDirs = new Set<string>();
+/** Remove what a killed download or conversion left in a folder, once per run. No job lasts an hour. */
+export function sweep(dir: string, scratch: (name: string) => boolean): void {
+  if (sweptDirs.has(dir) || !existsSync(dir)) return;
+  sweptDirs.add(dir);
+  for (const name of readdirSync(dir).filter(scratch)) {
+    try {
+      if (Date.now() - statSync(join(dir, name)).mtimeMs > 3600_000) rmSync(join(dir, name), { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+/** Why our copy of yt-dlp can't run here, or undefined when it can. */
+async function whyBroken(bin: string): Promise<string | undefined> {
+  const r = await run(bin, ['--version'], { timeoutMs: 60_000, env: ytdlpEnv(bin) }).catch((e: Error) => ({ code: -1, stdout: '', stderr: e.message }));
+  return r.code === 0 ? undefined : (r.stderr || `exit ${r.code}`).trim().split('\n').at(-1);
 }
 
 let ytdlpPromise: Promise<string> | undefined;
+/** Set when the official build doesn't run here: downloading it again for every search would not help. */
+let unusable: string | undefined;
 
 /**
  * Locate yt-dlp: GREP_MEME_YTDLP → PATH → ~/.grep-meme/bin → auto-download the official standalone
@@ -145,17 +167,19 @@ export function findYtdlp(autoInstall = true): Promise<string> {
     const onPath = which('yt-dlp');
     if (onPath) return onPath;
     const local = join(paths.bin, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
-    if (existsSync(local)) return local;
+    // Before 0.3.0, Alpine got a build that can't start there.
+    if (existsSync(local) && !(isMusl() && (await whyBroken(local)))) return local;
+    if (unusable) throw new Error(unusable);
     if (!autoInstall) throw new Error('yt-dlp not found');
     ensureDir(paths.bin);
     const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${ytdlpAsset()}`;
     log(`yt-dlp not found; downloading ${url} → ${local}`);
     await download(url, local, 300_000);
     if (process.platform !== 'win32') chmodSync(local, 0o755);
-    const check = await run(local, ['--version'], { timeoutMs: 60_000, env: ytdlpEnv(local) }).catch((e: Error) => ({ code: -1, stdout: '', stderr: e.message }));
-    if (check.code !== 0) {
+    const broken = await whyBroken(local);
+    if (broken) {
       rmSync(local, { force: true });
-      throw new Error(`the downloaded ${ytdlpAsset()} would not run (${(check.stderr || `exit ${check.code}`).trim().split('\n').at(-1)})`);
+      throw new Error((unusable = `the downloaded ${ytdlpAsset()} would not run (${broken})`));
     }
     return local;
   })().catch((e) => {

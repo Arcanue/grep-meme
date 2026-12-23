@@ -127,23 +127,22 @@ test('klipy mapping handles gif, clip and meme shapes (from docs.klipy.com examp
   assert.equal(toResult({ slug: 'ad-1', type: 'ad', file: {} }, 'gifs'), undefined);
 });
 
-test('mergeResults: loose index hits rank after live results', async () => {
+test('mergeResults: best guesses from the index take turns with live results', async () => {
   const { mergeResults } = await import('../src/engine.ts');
   const mk = (id: string, confidence?: 'high' | 'low') => ({ id, kind: 'clip', title: id, source: id.split(':')[0], confidence }) as never;
   const index = [mk('index:strong', 'high'), mk('index:loose1', 'low'), mk('index:loose2', 'low')];
   const live = [[mk('youtube:a'), mk('youtube:b')], [mk('myinstants:c')]];
-  const ids = mergeResults(index, live, 10).map((r: { id: string }) => r.id);
-  assert.deepEqual(ids, ['index:strong', 'youtube:a', 'myinstants:c', 'youtube:b', 'index:loose1', 'index:loose2']);
-  // limit is respected, and loose hits are the ones dropped
-  assert.deepEqual(mergeResults(index, live, 3).map((r: { id: string }) => r.id), ['index:strong', 'youtube:a', 'myinstants:c']);
-  // with no live results, loose index hits still fill the list
-  assert.deepEqual(mergeResults(index, [], 5).map((r: { id: string }) => r.id), ['index:strong', 'index:loose1', 'index:loose2']);
+  const ids = (limit: number, l = live) => mergeResults(index, l, limit).map((r: { id: string }) => r.id);
+  assert.deepEqual(ids(10), ['index:strong', 'index:loose1', 'youtube:a', 'myinstants:c', 'index:loose2', 'youtube:b']);
+  assert.deepEqual(ids(3), ['index:strong', 'index:loose1', 'youtube:a']);
+  assert.deepEqual(ids(5, []), ['index:strong', 'index:loose1', 'index:loose2']);
 });
 
 test('overlap: short tokens do not prefix-match longer words ("chi" is not "child")', () => {
   assert.equal(overlap('chi chi wow wow', 'Soldier protecting sleeping child'), 0);
   assert.equal(overlap('chi chi wow wow', 'Chi Chi Wow Nice | Meme Template'), 1);
   assert.ok(overlap('gadbad', 'gadbadi ho gayi') > 0, 'long-token prefix matches still count');
+  assert.deepEqual([overlap('cat', 'Cats vibing'), overlap('dogs', 'dog dancing'), overlap('chi', 'child')], [1, 1, 0]);
 });
 
 test('mergeResults with a query: off-topic live results drop below loose index hits', async () => {
@@ -157,7 +156,10 @@ test('mergeResults with a query: off-topic live results drop below loose index h
   ];
   assert.equal(liveMatches(mk('klipy:x', 'unrelated'), 'chi wow'), true);
   const ids = mergeResults(index, live, 10, 'chi chi wow wow').map((r: { id: string }) => r.id);
-  assert.deepEqual(ids, ['imgflip:2', 'myinstants:4', 'klipy:5', 'index:loose', 'imgflip:1', 'myinstants:3']);
+  assert.deepEqual(ids, ['index:loose', 'imgflip:2', 'myinstants:4', 'klipy:5', 'imgflip:1', 'myinstants:3']);
+  // A title in another script or in other words can still be the right one.
+  for (const [query, title] of [['고양이', '고양이 밈'], ['кот', 'кот танцует'], ['muyaho', '무야호 원본'], ['表情包', 'cat dancing']]) assert.equal(liveMatches(mk('myinstants:x', title!), query!), true, query);
+  assert.equal(liveMatches(mk('youtube:x', 'CID gadbad'), 'something is fishy'), true);
 });
 
 test('safeFileName keeps fetch output inside dest_dir', async () => {

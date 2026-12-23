@@ -11,7 +11,7 @@ You make the jokes; the tools do the arithmetic. They measure the video, search,
 Two jobs come up:
 
 - **Memes in a video**, finished or still being made: the seven steps below.
-- **Just find one meme**: `search_memes` → `fetch_meme {id, dest_dir}` → `preview_meme {path}` to see that it's the right one → `prepare_meme` if it needs keying, cropping or trimming. For a long template, `find_moment {path}` gives the usable `start` and `end`. Stop there.
+- **Just find one meme**: `search_memes` → `fetch_meme {id, dest_dir}` → `preview_meme {path}` to see that it's the right one → `prepare_meme` if it needs keying, cropping or trimming. Stop there.
 
 If another skill is making the video (HyperFrames, Remotion, a launch film, an explainer), it stays in charge of the film, and you work alongside it: write the beats while the script is being written, so the film can leave room for them, and hand the result back in its format. See [references/integrations.md](references/integrations.md).
 

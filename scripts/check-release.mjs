@@ -4,14 +4,14 @@
  * points at a version not yet on npm breaks every install ("MCP server failed to connect"). This
  * happened with 0.1.0. Checks, for each plugin:
  *   - src/config.ts VERSION equals package.json;
- *   - the .mcp.json pin is an exact version, and pin <= plugin.json <= package.json. The pin and the plugin
- *     may be behind: they move to a new version only after it is on npm;
- *   - `npm view <pkg>@<pin>` finds the published version (skip with --offline).
+ *   - the .mcp.json pin is an exact version, not newer than package.json or plugin.json. It may be behind: it
+ *     moves to a new version only after that is on npm. plugin.json may be ahead: new skill text or a new
+ *     author name needs a new plugin version only;
+ *   - <pkg>@<pin> is on npm (skip with --offline).
  *
  * Usage: node scripts/check-release.mjs [--offline]
  * Exit code 1 on any failure.
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,9 +46,9 @@ for (const { dir, server } of PLUGINS) {
   const pin = args.map((a) => new RegExp(`^${pkg.name.replace(/[-/]/g, '\\$&')}@(.+)$`).exec(a)?.[1]).find(Boolean);
 
   if (codeVersion !== pkg.version) fail(`${dir}: src/config.ts VERSION ${codeVersion} ≠ package.json ${pkg.version}`);
-  if (newer(plugin.version, pkg.version)) fail(`${dir}: plugin.json ${plugin.version} is newer than package.json ${pkg.version}`);
   if (mcp.mcpServers?.[server]?.command === 'npx') {
     if (!pin || !/^\d+\.\d+\.\d+$/.test(pin)) fail(`${dir}: .mcp.json runs npx but does not name an exact version of ${pkg.name}`);
+    else if (newer(pin, pkg.version)) fail(`${dir}: .mcp.json starts ${pkg.name}@${pin}, which is newer than package.json ${pkg.version}`);
     else if (newer(pin, plugin.version)) fail(`${dir}: .mcp.json starts ${pkg.name}@${pin}, which is newer than plugin.json ${plugin.version}`);
   }
 
@@ -58,11 +58,12 @@ for (const { dir, server } of PLUGINS) {
     continue;
   }
   try {
-    const got = execFileSync('npm', ['view', `${pkg.name}@${want}`, 'version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    if (got !== want) fail(`${pkg.name}@${want} is not published on npm (npm view returned "${got || 'nothing'}"). Publish it before merging the marketplace change.`);
-    else console.log(`✔ ${pkg.name}@${want} is on npm`);
+    const { status } = await fetch(`https://registry.npmjs.org/${pkg.name}/${want}`, { signal: AbortSignal.timeout(20_000) });
+    if (status === 200) console.log(`✔ ${pkg.name}@${want} is on npm`);
+    else if (status === 404) fail(`${pkg.name}@${want} is not on npm. Publish it before merging the marketplace change.`);
+    else fail(`npm answered ${status} for ${pkg.name}@${want}: check again`);
   } catch (e) {
-    fail(`${pkg.name}@${want} is not on npm (${String(e.stderr || e.message).trim().split('\n')[0]}). Publish it before merging the marketplace change.`);
+    fail(`could not ask npm about ${pkg.name}@${want}: ${e.message}`);
   }
 }
 

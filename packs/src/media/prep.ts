@@ -1,5 +1,5 @@
 // Ported from grep-meme (hybrid) src/media/prep.ts. Output never goes inside the pack library.
-import { existsSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { hash } from '../util.ts';
@@ -142,6 +142,11 @@ function atempoChain(speed: number): string[] {
   while (s < 0.5) { out.push('atempo=0.5'); s /= 0.5; }
   out.push(`atempo=${s.toFixed(4)}`);
   return out;
+}
+
+/** Also true for another spelling of the path (a link, or other upper and lower case on Mac and Windows). */
+function sameFile(a: string, b: string): boolean {
+  return existsSync(b) && realpathSync.native(a) === realpathSync.native(b);
 }
 
 function defaultOut(o: PrepOptions, fmt: OutFormat): string {
@@ -312,6 +317,7 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   if (!keepAudio && !isAudioOut) args.push('-an');
   args.push(...encodeArgs(fmt, alpha, keepAudio), out);
 
+  if (sameFile(input, out)) throw new Error(`The output would replace the input (${out}). Give another output path.`);
   // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
   // a killed or failed encode used to leave a truncated file under the final name, which callers (the
   // fetch cache) then treated as done forever.

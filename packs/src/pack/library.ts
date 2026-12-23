@@ -82,16 +82,31 @@ function invalidate(): void {
   generation++;
 }
 
+/** Is the program that made a folder still running? `undefined` when the folder doesn't say who made it. */
+function ownerAlive(pid: string | undefined): boolean | undefined {
+  if (!pid || !/^\d+$/.test(pid)) return undefined;
+  try {
+    process.kill(Number(pid), 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 let swept = false;
-/** Remove staging dirs left by installs that crashed or were killed (older than an hour). */
+/**
+ * Remove staging dirs left by installs that crashed or were killed. A big pack can take hours, so age alone
+ * says nothing: the folder of a running program stays, and one that doesn't name its program stays for a day.
+ */
 function sweepStaleTemp(): void {
   if (swept || !existsSync(paths.library)) return;
   swept = true;
   for (const name of readdirSync(paths.library)) {
-    if (!name.startsWith('.tmp-') && !name.startsWith('.lock-')) continue;
+    if (!name.startsWith('.tmp-')) continue;
     const dir = join(paths.library, name);
+    const alive = ownerAlive(/^\.tmp-(\d+)-/.exec(name)?.[1]);
     try {
-      if (Date.now() - statSync(dir).mtimeMs > 3600_000) rmSync(dir, { recursive: true, force: true });
+      if (alive === false || (alive === undefined && Date.now() - statSync(dir).mtimeMs > 24 * 3600_000)) rmSync(dir, { recursive: true, force: true });
     } catch {}
   }
 }
@@ -265,7 +280,7 @@ async function linkOrCopy(from: string, to: string): Promise<void> {
 
 /**
  * Serialise the swap step of installs/removes of one pack, across processes too (an exclusive mkdir).
- * A lock older than 10 minutes is treated as left over from a crash.
+ * A lock whose program is gone, or that is older than 10 minutes, is left over from a crash.
  */
 async function withPackLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
   const lock = join(paths.library, `.lock-${name}`);
@@ -273,11 +288,13 @@ async function withPackLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
   for (;;) {
     try {
       await mkdir(lock);
+      await writeFile(join(lock, 'pid'), String(process.pid)).catch(() => {});
       break;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
       try {
-        if (Date.now() - statSync(lock).mtimeMs > 600_000) {
+        const pid = existsSync(join(lock, 'pid')) ? readFileSync(join(lock, 'pid'), 'utf8') : undefined;
+        if (ownerAlive(pid) === false || Date.now() - statSync(lock).mtimeMs > 600_000) {
           await rm(lock, { recursive: true, force: true });
           continue;
         }
@@ -298,7 +315,7 @@ export async function installPack(spec: string, opts: InstallOptions = {}): Prom
   await refreshBlocklist();
   const r = await resolveSpec(spec);
   ensureDir(paths.library);
-  const tmpRoot = await mkdtemp(join(paths.library, '.tmp-'));
+  const tmpRoot = await mkdtemp(join(paths.library, `.tmp-${process.pid}-`));
   try {
     let sources = r.registry ? withMirrors(r.sources, r.registry.name, r.registry.version) : r.sources;
     let packBytes: Buffer;
@@ -418,6 +435,9 @@ export async function installPack(spec: string, opts: InstallOptions = {}): Prom
     if (r.registry) meta.sources = r.registry.sources;
     await writeFile(join(stage, META), JSON.stringify(meta, null, 2));
 
+    // Never swap a good pack for a damaged folder.
+    const lost = [PACK, ...jobs.map((j) => j.rel)].find((rel) => !existsSync(join(stage, rel)));
+    if (lost) throw new Error(`The install of "${pack.name}" lost ${lost} on the way, so nothing was changed. Try again.`);
     const dest = join(paths.library, pack.name);
     await withPackLock(pack.name, async () => {
       const trash = join(tmpRoot, 'old');

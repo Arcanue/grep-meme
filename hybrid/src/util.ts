@@ -89,15 +89,16 @@ export function tokens(s: string): string[] {
     .filter((t) => t.length > 1 && !STOP.has(t));
 }
 
+/** "gadbad" ~ "gadbadi". A word of three letters only takes one more ("cat" ~ "cats"): "chi" is not "child". */
+const extendsWord = (short: string, long: string): boolean => long.startsWith(short) && (short.length > 3 || (short.length === 3 && long.length === 4));
+
 /** Fraction of `needle` tokens present in `hay` (0..1). */
 export function overlap(needle: string, hay: string): number {
   const n = new Set(tokens(needle));
   if (!n.size) return 0;
   const h = new Set(tokens(hay));
   let hit = 0;
-  // Prefix matches ("gadbad" ~ "gadbadi") only between tokens of 4+ letters: a short token such as
-  // "chi" must not count as a hit for "child".
-  for (const t of n) if (h.has(t) || (t.length > 3 && [...h].some((x) => x.length > 3 && (x.startsWith(t) || t.startsWith(x))))) hit++;
+  for (const t of n) if (h.has(t) || [...h].some((x) => (x.length > t.length ? extendsWord(t, x) : extendsWord(x, t)))) hit++;
   return hit / n.size;
 }
 

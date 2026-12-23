@@ -2,18 +2,20 @@ import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:
 import { basename, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { getMeme } from '../engine.ts';
-import { forgetResolved, resolveRecipe, type Resolution } from '../providers/youtube.ts';
+import { rememberResolved, resolveRecipe, whyFailed, type Resolution } from '../providers/youtube.ts';
 import { recall, remember } from '../store.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
 import { rejectionCount } from '../memory.ts';
 import { download, extOf, hash, localPath, log, slugify } from '../util.ts';
-import { runYtdlp } from './bin.ts';
+import { runYtdlp, sweep } from './bin.ts';
 import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
 import { probe, type ProbeInfo } from './probe.ts';
 
 export interface FetchOptions {
   id?: string;
   url?: string;
+  /** With id: take exactly this video, the one a clip already came from, and no other. */
+  video?: string;
   format?: OutFormat | 'original';
   start?: number;
   end?: number;
@@ -45,6 +47,8 @@ export interface FetchedMeme {
   sourceUrl?: string;
   /** The part of the source this file holds, in source seconds; absent when it is the whole thing. */
   trim?: { start?: number; end?: number };
+  /** Set when the known video is gone and this file comes from another one: someone has to look at it. */
+  insteadOf?: string;
   /** Title of the video a recipe resolved to. */
   resolvedTitle?: string;
   attribution?: string;
@@ -101,9 +105,6 @@ export function pickVariant(media: MediaVariant[], target: OutFormat | 'original
   if ((IMAGE_FORMATS as readonly string[]).includes(target)) return byQ(target) ?? byQ('png') ?? byQ('jpg') ?? byQ('webp') ?? media[0];
   return byQ(target) ?? byQ('mp4') ?? byQ('webm') ?? byQ('gif') ?? byQ('webp') ?? byQ('png') ?? byQ('jpg') ?? media[0];
 }
-
-/** YouTube limits this computer for a while. The video is still there, so another one must not take its place. */
-const BLOCKED = /not a bot|too many requests|HTTP Error 429|rate.?limit/i;
 
 const TITLE_MARK = 'GREP_MEME_TITLE:';
 
@@ -184,18 +185,26 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   if (target !== 'original' && !(ALL_FORMATS as readonly string[]).includes(target)) throw new Error(`Unsupported format "${target}"`);
   const notes: string[] = [];
   const intent = { title: meme.title, quote: meme.quote, tags: meme.tags, kind: meme.kind };
-  const asked = o.start !== undefined || o.end !== undefined;
-  // Times the caller gave replace the known window; the known window belongs to one video only.
-  const windowOf = (r?: Resolution) => (asked ? { start: o.start, end: o.end } : { start: r?.start, end: r?.end });
-  let resolved = meme.recipe && (await resolveRecipe(meme.id, meme.recipe, intent));
-  ensureDir(paths.media);
+  let resolved: Resolution | undefined = meme.recipe && (o.video ? { url: o.video, via: 'confirmed' } : await resolveRecipe(meme.id, meme.recipe, intent));
+  const first = resolved?.url;
+  // Times belong to one video, so neither the known window nor the caller's times carry over to a replacement.
+  // A single time given by the caller moves that side of the known window, as long as something is left of it.
+  const windowOf = (r?: Resolution): { start?: number; end?: number } => {
+    if (r && r.url !== first) return { start: r.start, end: r.end };
+    return {
+      start: o.start ?? (o.end === undefined || (r?.start ?? 0) < o.end ? r?.start : undefined),
+      end: o.end ?? (o.start === undefined || (r?.end ?? Infinity) > o.start ? r?.end : undefined),
+    };
+  };
+  sweep(ensureDir(paths.media), (n) => /^\..+\.(partial\.\w+|part)$|\.raw-/.test(n));
 
   // A meme whose video was rejected gets a new cache slot, or the wrong download would come straight back.
   const rejected = meme.recipe ? rejectionCount(meme.id) : 0;
-  const slot = (r?: Resolution) => {
+  // The key names the video when a meme can come from several. A youtube: or url: id already is one video.
+  const slot = (r?: Resolution, byVideo = meme.source === 'index') => {
     const w = windowOf(r);
     if (w.start !== undefined && w.end !== undefined && w.end <= w.start) throw new Error(`end (${w.end}s) must be after start (${w.start}s).`);
-    return hash(`${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r ? `|${r.url}` : ''}`, 8);
+    return hash(`${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r && byVideo ? `|${r.url}` : ''}`, 8);
   };
   const named = (name: string, key: string) => join(paths.media, `${slugify(name, 40)}-${key}`);
 
@@ -206,27 +215,35 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     let title = meme.title;
     let sourceUrl = meme.pageUrl;
     const rawBase = `${named(title, slot(use))}.raw-${rnd()}`; // unique per attempt: concurrent processes never share it
-    const audioTarget = target !== 'original' && (AUDIO_FORMATS as readonly string[]).includes(target);
+    const audioOnly = meme.kind === 'sfx' || (AUDIO_FORMATS as readonly string[]).includes(target);
     let raw: string | undefined;
-    let trimmedAlready = false;
     try {
       if (meme.recipe && use) {
-        const get = (r: Resolution) => ytdlpDownload(r.url, rawBase, audioTarget || meme.kind === 'sfx', windowOf(r).start, windowOf(r).end, o.maxHeight);
-        let got: { file: string; title?: string };
-        try {
-          got = await get(use);
-        } catch (e) {
-          if (BLOCKED.test((e as Error).message)) throw new Error(`YouTube is limiting downloads from this computer for now. The clip itself (${use.url}) is fine: try again later.`);
-          // Link rot: drop the cached/pinned pick and fall back to a fresh search if the recipe has one.
-          if (!meme.recipe.search) throw e;
-          log(`download failed (${(e as Error).message}); re-searching`);
-          forgetResolved(meme.id);
-          const lost = use;
-          use = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent, { fresh: true, unavailable: lost.url });
-          got = await get(use);
-          notes.push(`the known source (${lost.url}) was unavailable; a search found "${use.title}" instead, so check that it is the right clip${lost.start !== undefined || lost.end !== undefined ? '. The known start and end do not apply to it' : ''}`);
+        const failed: string[] = [];
+        let got: { file: string; title?: string } | undefined;
+        while (!got) {
+          try {
+            got = await ytdlpDownload(use.url, rawBase, audioOnly, windowOf(use).start, windowOf(use).end, o.maxHeight);
+          } catch (e) {
+            const why = whyFailed((e as Error).message);
+            if (why === 'not-now') throw new Error(`Could not download ${use.url} right now: the site is limiting this computer, or there is no connection. The clip was not replaced; try again later. (${(e as Error).message.slice(-160)})`);
+            // Only a video that is really out of reach may be replaced: the wrong clip is worse than an error.
+            const known: boolean = use.via === 'confirmed' || use.via === 'pinned';
+            if (o.video || (known && why === 'unknown') || failed.length >= 2) throw e;
+            log(`download failed (${(e as Error).message}); looking for another video`);
+            failed.push(use.url);
+            const next: Resolution | undefined = await resolveRecipe(meme.id, meme.recipe, intent, failed).catch(() => undefined);
+            if (!next) throw e;
+            // From here on it stands in for the video that was lost first, also in later calls.
+            const lost: string | undefined = use.insteadOf ?? (known ? use.url : undefined);
+            use = { ...next, ...(lost ? { insteadOf: lost } : {}) };
+            const path = findCached(slot(use));
+            if (path) return { path, title, sourceUrl: use.url, resolved: use, notes };
+          }
         }
         raw = got.file;
+        // Remembered only now that it is on disk. The pin and a confirmed clip need no note of their own.
+        if (failed.length && (use.via === 'search' || use.via === 'cached')) rememberResolved(meme.id, use);
         // Bare ids / pasted URLs have no real title yet: use the video's own one.
         if (got.title && (title === meme.id.replace(/^youtube:/, '') || title === o.url)) {
           title = got.title;
@@ -234,7 +251,6 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
         }
         sourceUrl = use.url;
         if (use.via === 'search') notes.push(`resolved via YouTube search → "${use.title}"`);
-        trimmedAlready = windowOf(use).start !== undefined || windowOf(use).end !== undefined;
       } else {
         const v = pickVariant(meme.media, target, meme.kind);
         if (!v) throw new Error(`No downloadable media for ${meme.id}`);
@@ -249,7 +265,8 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
       const rawExt = extname(raw).slice(1).toLowerCase();
       const wantExt = target === 'original' ? rawExt : target;
       const { start, end } = windowOf(use);
-      const needsTrim = !trimmedAlready && (start !== undefined || end !== undefined);
+      // yt-dlp already cut the window out.
+      const needsTrim = !meme.recipe && (start !== undefined || end !== undefined);
       // A "matching" mp4 can still be AV1/VP9/HEVC/Opus inside, which default players can't open: re-encode those.
       const rawPlayable = wantExt !== 'mp4' || rawExt !== 'mp4' || isUniversalMp4(await probe(raw));
       if (!rawPlayable) notes.push('source codec is not universally playable — re-encoded to H.264/AAC mp4');
@@ -271,7 +288,9 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   };
 
   const key = slot(resolved);
-  let finalPath = findCached(key);
+  // 0.2.0 left the video out of the key: a clip it downloaded for the video we still use is found there.
+  const before = !o.video && (resolved?.via === 'confirmed' || resolved?.via === 'cached') ? slot(resolved, false) : undefined;
+  let finalPath = findCached(key) ?? (before && findCached(before));
   const cached = !!finalPath;
   let sourceUrl = resolved?.url ?? meme.pageUrl;
   let title = meme.title;
@@ -291,6 +310,9 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     renameSync(tmp, finalPath);
     notes.push('cached copy was not universally playable — re-encoded to H.264/AAC mp4');
   }
+  if (resolved?.insteadOf) {
+    notes.push(`the known video (${resolved.insteadOf}) is unavailable, so this is ${resolved.via === 'pinned' ? 'the one from the index' : `another one, "${resolved.title}"`}: check that it is the right clip. Start and end times of the old video do not apply to it`);
+  }
   const base = finalPath.slice(0, -extname(finalPath).length);
 
   const info: ProbeInfo = await probe(finalPath);
@@ -299,6 +321,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   // A media extension in the given name is replaced by the real format's ("x.mp4" for a webm → "x.webm");
   // anything else after a dot is part of the name ("chi.v2" → "chi.v2.mp4").
   const [fileStem, fileExt] = o.filename ? safeFileName(o.filename) : [slugify(title, 40), ''];
+  if (o.filename && /[\\/]/.test(o.filename)) notes.push(`saved as "${fileStem}": a filename can't name a folder, use dest_dir for that`);
   const stem = fileExt && !DIRECT_EXT.has(fileExt.slice(1).toLowerCase()) ? fileStem + fileExt : fileStem;
   if (o.destDir) {
     const dir = ensureDir(resolve(o.destDir));
@@ -345,6 +368,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     hasAlpha: info.hasAlpha,
     sizeBytes: info.sizeBytes,
     sourceUrl,
+    ...(resolved?.insteadOf ? { insteadOf: resolved.insteadOf } : {}),
     resolvedTitle: resolved?.title,
     ...(windowOf(resolved).start !== undefined || windowOf(resolved).end !== undefined ? { trim: windowOf(resolved) } : {}),
     attribution: meme.attribution,

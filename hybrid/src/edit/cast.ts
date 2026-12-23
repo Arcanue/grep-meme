@@ -168,7 +168,8 @@ async function poolFor(beat: Beat, plan: MemePlan, sources: SourceName[] | undef
     for (const r of out.results) {
       if (byId.has(r.id) || !playable(r, beat)) continue;
       if (commercial && !isCleared(rightsLabel(r))) continue;
-      if (r.pageUrl && isRejected(r.id, r.pageUrl)) continue;
+      // Rejecting the pinned video of a meme leaves its other videos.
+      if (r.pageUrl && !r.recipe?.search && isRejected(r.id, r.pageUrl)) continue;
       byId.set(r.id, r);
     }
   }

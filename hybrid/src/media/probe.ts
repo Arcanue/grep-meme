@@ -19,16 +19,18 @@ export interface ProbeInfo {
 
 const webmCodecs = new Map<string, string | undefined>();
 
-/** Video codec of a .webm (vp8 / vp9 / av1), via a quick synchronous ffprobe; cached per path. */
+/** Video codec of a .webm (vp8 / vp9 / av1), via a quick synchronous ffprobe; cached until the file changes. */
 function webmCodec(path: string): string | undefined {
-  if (webmCodecs.has(path)) return webmCodecs.get(path);
+  const st = statSync(path, { throwIfNoEntry: false });
+  const key = `${path}|${st?.mtimeMs}|${st?.size}`;
+  if (webmCodecs.has(key)) return webmCodecs.get(key);
   const { ffprobe } = findFfmpeg();
   let codec: string | undefined;
   if (ffprobe) {
     const r = spawnSync(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', path], { encoding: 'utf8', timeout: 20_000 });
     codec = r.status === 0 ? r.stdout.trim().split('\n')[0]?.trim() || undefined : undefined;
   }
-  webmCodecs.set(path, codec);
+  webmCodecs.set(key, codec);
   return codec;
 }
 
@@ -60,12 +62,12 @@ export function alphaFromStream(codec: string | undefined, pixFmt: string | unde
   return ALPHA_PIX.test(pf) ? 'yes' : 'no';
 }
 
-/** Decode a few frames to RGBA and report whether any pixel is noticeably transparent. */
+/** Decode a few frames to RGBA and report whether any pixel is noticeably transparent. (Without eof_action, ffmpeg 9 gives no frame for a still picture.) */
 async function samplesHaveAlpha(path: string): Promise<boolean> {
   const { ffmpeg } = requireFfmpeg();
   const N = 64;
   try {
-    const buf = await runBuffer(ffmpeg, ['-v', 'error', ...inputArgs(path), '-vf', `fps=4,scale=${N}:${N}:flags=neighbor`, '-frames:v', '6', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], 30_000);
+    const buf = await runBuffer(ffmpeg, ['-v', 'error', ...inputArgs(path), '-vf', `fps=4:eof_action=pass,scale=${N}:${N}:flags=neighbor`, '-frames:v', '6', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], 30_000);
     for (let i = 3; i < buf.length; i += 4) if (buf[i]! < 250) return true;
     return false;
   } catch {

@@ -11,7 +11,7 @@ import { youtube } from './providers/youtube.ts';
 import { getLocalSearch } from './search/local.ts';
 import { recall, remember } from './store.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceName } from './types.ts';
-import { log, overlap, withTimeout } from './util.ts';
+import { log, overlap, tokens, withTimeout } from './util.ts';
 
 export const PROVIDERS: Provider[] = [packs, klipy, youtube, myinstants, freesound, imgflip, giphy, tenor];
 
@@ -69,27 +69,30 @@ export interface SearchOutcome {
 }
 
 /**
- * Sources whose own search is loose text/fuzzy matching (imgflip's fuzzy template names, Myinstants'
- * site search, YouTube): a result from them that shares no word with the query is almost always noise
- * ("Soldier protecting sleeping child" for "chi chi wow wow"). GIF APIs (KLIPY, GIPHY, Tenor) match on
- * hidden tags, so their titles are not judged.
+ * Sources that only compare words (imgflip's fuzzy template names, the site searches of Myinstants and
+ * Freesound): a result from them that shares no word with the query is almost always noise ("Soldier
+ * protecting sleeping child" for "chi chi wow wow"). YouTube knows that a title in other words or in
+ * another language can be the right meme, and GIF APIs match on hidden tags, so those are not judged.
  */
-const TITLE_JUDGED = new Set<SourceName>(['imgflip', 'myinstants', 'youtube', 'freesound']);
+const TITLE_JUDGED = new Set<SourceName>(['imgflip', 'myinstants', 'freesound']);
+
+/** Letters that tokens() does not split into words. Nothing can be said about such a query or title. */
+const OTHER_SCRIPT = /[^\p{Script=Latin}\p{Script=Devanagari}\P{L}]/u;
 
 /** True when a live result plausibly matches the query by its visible text. Exported for tests. */
 export function liveMatches(r: MemeResult, query: string): boolean {
   if (!TITLE_JUDGED.has(r.source)) return true;
   const text = [r.title, r.quote, r.description, ...(r.tags ?? [])].filter(Boolean).join(' ');
+  if (!tokens(query).length || OTHER_SCRIPT.test(query) || OTHER_SCRIPT.test(text)) return true;
   return overlap(query, text) > 0;
 }
 
 /**
  * Merge curated-index hits with live provider results, in bands:
  *  1. confident index hits (curated, with quotes & usage notes);
- *  2. live results that match the query, interleaved round-robin across providers;
- *  3. best-guess ("loose") index hits, so a weak keyword overlap such as "Rajinikanth: Mind it" for
- *     "chi wow" no longer outranks a live result whose title is an exact match;
- *  4. live results that share no word with the query (only when a query is given).
+ *  2. best-guess index hits and live results, taking turns: for a described moment ("something is
+ *     fishy") the right meme is often only a best guess, so live results must not push it out;
+ *  3. live results that share no word with the query (only when a query is given).
  */
 export function mergeResults(indexHits: MemeResult[], live: MemeResult[][], limit: number, query?: string): MemeResult[] {
   const strong = indexHits.filter((r) => r.confidence === 'high').slice(0, Math.ceil(limit / 2));
@@ -107,8 +110,7 @@ export function mergeResults(indexHits: MemeResult[], live: MemeResult[][], limi
   const roundRobin = (lists: MemeResult[][]) => {
     for (let i = 0; merged.length < limit && lists.some((q) => q.length > i); i++) for (const q of lists) push(q[i]);
   };
-  roundRobin(onTopic);
-  for (const r of weak) push(r);
+  roundRobin([weak, ...onTopic]);
   roundRobin(offTopic);
   return merged;
 }
