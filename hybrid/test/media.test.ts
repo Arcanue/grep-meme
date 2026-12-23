@@ -195,6 +195,20 @@ test('watermark: a still image gives a reason instead of a guess', { skip }, asy
   assert.ok(wm.reason, 'explains why');
 });
 
+test('tight: keyed output is cropped to the moving subject, alpha kept', { skip }, async () => {
+  const src = await makeGreenScreen(); // 640x360; 160px red box moving from x=100 to x≈300 at y=100
+  const r = await prepareMeme({ input: src, chromaKey: 'auto', tight: true, format: 'webm', outDir: dir });
+  assert.ok(r.info.hasAlpha);
+  const w = r.info.width!;
+  const h = r.info.height!;
+  assert.ok(w >= 340 && w <= 420, `width ${w}`);
+  assert.ok(h >= 160 && h <= 190, `height ${h}`);
+  // Without keying there is nothing to crop to.
+  const plain = await prepareMeme({ input: src, tight: true, format: 'mp4', outDir: dir });
+  assert.equal(plain.info.width, 640);
+  assert.ok(plain.notes.some((n) => n.includes('needs transparency')));
+});
+
 test('VP8 and VP9 webm inputs both decode (regression: libvpx-vp9 forced on every .webm)', { skip }, async () => {
   for (const [name, codec] of [['vp8', ['-c:v', 'libvpx', '-b:v', '300k']], ['vp9', ['-c:v', 'libvpx-vp9', '-b:v', '300k']]] as const) {
     const src = join(dir, `${name}.webm`);

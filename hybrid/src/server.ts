@@ -205,7 +205,7 @@ export function createServer(): McpServer {
     {
       title: 'Prepare meme for editing',
       description:
-        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto"), remove a watermark (delogo), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
+        'Process a local meme file with ffmpeg into an edit-ready asset: chroma-key green/blue screens to transparency (chroma_key:"auto") and crop to the subject (crop:"subject"), remove a watermark (delogo), cut the subject out of a still picture, draw a label on it, remove black bars, crop/fit to 9:16 / 1:1 / 16:9, trim, change speed, fade, normalise loudness (-16 LUFS), adjust volume, mute, convert format. Transparent output → webm (VP9 alpha, for browsers/Remotion) or mov (ProRes 4444, for Premiere/Final Cut/DaVinci). Never modifies the input.',
       inputSchema: {
         input: z.string().describe('Path to a local file (e.g. the path returned by fetch_meme).'),
         output: z.string().optional().describe('Output path. Default: next to the input with a suffix, or in the grep-meme cache if the input is a cached file.'),
@@ -223,6 +223,7 @@ export function createServer(): McpServer {
           .union([z.literal('auto'), z.object({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })])
           .optional()
           .describe('Remove a burned-in watermark: "auto" finds a static overlay on moving footage; or give the box in source pixels (find it with preview_meme on the local file).'),
+        crop: z.enum(['subject']).optional().describe('"subject": after keying, crop to the subject instead of keeping the whole, mostly empty, green-screen frame.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
         width: z.number().int().positive().max(8192).optional(),
@@ -252,6 +253,7 @@ export function createServer(): McpServer {
           label: a.label,
           labelAt: a.label_at,
           delogo: a.delogo,
+          tight: a.crop === 'subject',
           aspect: a.aspect,
           fit: a.fit,
           width: a.width,

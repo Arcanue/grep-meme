@@ -94,7 +94,7 @@ For a single meme:
 | `preview_meme` | Returns an image (4-frame contact sheet or thumbnail) for an id or a local file. |
 | `fetch_meme` | Download to cache and copy into `dest_dir`. Supports `format`, `start`/`end` and `max_height`. Video results are always H.264/AAC mp4 (plays in any default player; other codecs are re-encoded) and come with an audio-only `.mp3` next to them (`audioPath`; pass `audio: false` to skip). Also accepts any `url` yt-dlp supports. |
 | `find_moment` | For long templates (title cards, speech, promo end cards): returns the best short `{start, end, score, reason}` moments from loudness, onsets, motion, scene cuts and static cards. `cue: "wow"` finds a spoken word when a whisper CLI (`whisper-ctranslate2` or `whisper`, or `GREP_MEME_WHISPER`) is installed. |
-| `prepare_meme` | ffmpeg pipeline: `chroma_key`, `delogo` (`"auto"` or `{x,y,w,h}`) to remove a watermark, `cutout`, `label`, `auto_crop`, `aspect`/`fit` (cover, contain, blur), `start`/`end`, `speed`, `loudnorm` (two-pass, 48 kHz), `volume_db`, `mute`, `fade_in`/`fade_out`, `format`. |
+| `prepare_meme` | ffmpeg pipeline: `chroma_key` (+ `crop: "subject"`), `delogo` (`"auto"` or `{x,y,w,h}`) to remove a watermark, `cutout`, `label`, `auto_crop`, `aspect`/`fit` (cover, contain, blur), `start`/`end`, `speed`, `loudnorm` (two-pass, 48 kHz), `volume_db`, `mute`, `fade_in`/`fade_out`, `format`. |
 | `list_sources` | Which sources are on, how to enable the rest, and binary status. |
 | `add_meme_to_index` | Save a recipe to your personal index, or to a repo clone for a PR. |
 
@@ -119,7 +119,7 @@ npx grep-meme prep ./public/memes/to-be-continued.mp4 --key auto --format mov
 npx grep-meme prep clip.mp4 --aspect 9:16 --crop --loudnorm
 npx grep-meme prep face.jpg --cutout --label "THE INTERN" --format png
 npx grep-meme find-moment template.mp4 --cue wow          # → start/end for prep
-npx grep-meme prep template.mp4 --start 1 --end 2.6 --key auto
+npx grep-meme prep template.mp4 --start 1 --end 2.6 --key auto --crop-subject
 npx grep-meme prep template.mp4 --delogo auto             # or --delogo 720,562,220,30
 npx grep-meme doctor
 ```

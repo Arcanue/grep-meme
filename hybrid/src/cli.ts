@@ -31,7 +31,7 @@ Find and prepare single memes:
                                                    [--cutout] [--label "TEXT"] [--label-at top|bottom]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
-                                                   [--delogo auto|x,y,w,h]
+                                                   [--delogo auto|x,y,w,h] [--crop-subject]
   find-moment <file>          Best short moments in a long template  [--cue word] [--lang en] [--max 3] [--max-length 6] [--json]
   sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
   add                         Add an entry to the index (interactive flags or --from file.yaml)
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
       overwrite: { type: 'boolean' }, transcript: { type: 'string' }, scenes: { type: 'string' }, size: { type: 'string' }, duration: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
-      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, delogo: { type: 'string' }, cue: { type: 'string' }, max: { type: 'string' }, 'max-length': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, delogo: { type: 'string' }, 'crop-subject': { type: 'boolean' }, cue: { type: 'string' }, max: { type: 'string' }, 'max-length': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
@@ -201,6 +201,7 @@ async function main(): Promise<void> {
         label: s('label'),
         labelAt: s('label-at') as never,
         delogo: parseDelogo(s('delogo')),
+        tight: !!o['crop-subject'],
         aspect: s('aspect'),
         fit: s('fit') as never,
         width: numOpt(o.width),

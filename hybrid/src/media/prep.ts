@@ -72,7 +72,7 @@ export interface PrepOptions {
   labelMargin?: number;
   /** Transparent pictures: make room for the words next to the picture instead of covering it. */
   labelOutside?: boolean;
-  /** With chromaKey: crop to the subject, so a small figure on a big green screen isn't placed tiny. */
+  /** With chromaKey or a transparent source: crop to the subject, so a small figure on a big green screen isn't placed tiny. */
   tight?: boolean;
 }
 
@@ -372,13 +372,15 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
         const kind = parseInt(keyColor.slice(4, 6), 16) >= parseInt(keyColor.slice(6, 8), 16) ? 'green' : 'blue';
         vf.push(`despill=type=${kind}`);
       }
-      if (o.tight && src.width && src.height) {
-        const box = await subjectBox(input, start, Math.min(10, (outDur ?? 3) * speed), vf.filter((f) => !f.startsWith('setpts')), size);
-        if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
-          cutOffBelow = box.y + box.h >= size.height * 0.985;
-          vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
-          size = { width: box.w, height: box.h };
-        }
+    }
+    if (o.tight && !alpha) notes.push('cropping to the subject needs transparency (chroma_key, or a source that has it): skipped');
+    else if (o.tight && src.width && src.height) {
+      const seen = [...vf.filter((f) => !f.startsWith('setpts')), ...(keyColor ? [] : ['format=yuva444p'])];
+      const box = await subjectBox(input, start, Math.min(10, (outDur ?? 3) * speed), seen, size);
+      if (box && box.w >= 16 && box.h >= 16 && box.w * box.h < size.width * size.height * 0.85) {
+        cutOffBelow = box.y + box.h >= size.height * 0.985;
+        vf.push(`crop=${box.w}:${box.h}:${box.x}:${box.y}`);
+        size = { width: box.w, height: box.h };
       }
     }
     let W = o.width;
