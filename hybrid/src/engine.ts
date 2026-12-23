@@ -11,7 +11,7 @@ import { youtube } from './providers/youtube.ts';
 import { getLocalSearch } from './search/local.ts';
 import { recall, remember } from './store.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceName } from './types.ts';
-import { log, overlap, tokens, withTimeout } from './util.ts';
+import { log, otherScript, overlap, tokens, withTimeout } from './util.ts';
 
 export const PROVIDERS: Provider[] = [packs, klipy, youtube, myinstants, freesound, imgflip, giphy, tenor];
 
@@ -76,14 +76,11 @@ export interface SearchOutcome {
  */
 const TITLE_JUDGED = new Set<SourceName>(['imgflip', 'myinstants', 'freesound']);
 
-/** Letters that tokens() does not split into words. Nothing can be said about such a query or title. */
-const OTHER_SCRIPT = /[^\p{Script=Latin}\p{Script=Devanagari}\P{L}]/u;
-
 /** True when a live result plausibly matches the query by its visible text. Exported for tests. */
 export function liveMatches(r: MemeResult, query: string): boolean {
   if (!TITLE_JUDGED.has(r.source)) return true;
   const text = [r.title, r.quote, r.description, ...(r.tags ?? [])].filter(Boolean).join(' ');
-  if (!tokens(query).length || OTHER_SCRIPT.test(query) || OTHER_SCRIPT.test(text)) return true;
+  if (!tokens(query).length || otherScript(query) || otherScript(text)) return true;
   return overlap(query, text) > 0;
 }
 
@@ -91,7 +88,8 @@ export function liveMatches(r: MemeResult, query: string): boolean {
  * Merge curated-index hits with live provider results, in bands:
  *  1. confident index hits (curated, with quotes & usage notes);
  *  2. best-guess index hits and live results, taking turns: for a described moment ("something is
- *     fishy") the right meme is often only a best guess, so live results must not push it out;
+ *     fishy") the right meme is often only a best guess, so live results must not push it out. In a
+ *     script the index can't read its guesses are random, so there they come after the live results;
  *  3. live results that share no word with the query (only when a query is given).
  */
 export function mergeResults(indexHits: MemeResult[], live: MemeResult[][], limit: number, query?: string): MemeResult[] {
@@ -110,6 +108,7 @@ export function mergeResults(indexHits: MemeResult[], live: MemeResult[][], limi
   const roundRobin = (lists: MemeResult[][]) => {
     for (let i = 0; merged.length < limit && lists.some((q) => q.length > i); i++) for (const q of lists) push(q[i]);
   };
+  if (query && otherScript(query)) roundRobin(onTopic);
   roundRobin([weak, ...onTopic]);
   roundRobin(offTopic);
   return merged;

@@ -42,6 +42,8 @@ const is = (p: readonly number[], colour: 'red' | 'blue' | 'green') => {
   return p.every((v, k) => (k === i ? v > 100 : v < 110)) && p[i]! > Math.max(...p.filter((_, k) => k !== i)) + 50;
 };
 
+const near = (a: number, b: number, tolerance = 0.05) => assert.ok(Math.abs(a - b) <= tolerance, `${a} should be about ${b}`);
+
 before(async () => {
   if (skip) return;
   const media = join(root, 'home', 'packs', 'demo', 'media');
@@ -269,4 +271,104 @@ test('a small figure on a big green screen is cropped to the figure', { skip, ti
   const r = await prepareMeme({ input, output: join(root, 'tiny.webm'), chromaKey: 'auto', tight: true });
   assert.ok(Math.abs(r.info.width! - 60) <= 6 && Math.abs(r.info.height! - 100) <= 6, `${r.info.width}x${r.info.height}`);
   assert.ok(r.info.hasAlpha && !r.cutOffBelow);
+});
+
+test('an opening and an ending: short clips play in full, places can be swapped, nothing else is', { skip, timeout: 90_000 }, async () => {
+  const d = join(root, 'ends');
+  const own = (name: string) => join(root, name);
+  await Promise.all([['short', 3.4], ['mid', 7], ['long', 14]].map(([name, s]) =>
+    ff('-f', 'lavfi', '-i', `color=c=red:s=360x640:r=30:d=${s}`, '-f', 'lavfi', '-i', `sine=f=500:d=${s}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', own(`${name}.mp4`))));
+  await readVideo({ dir: d, video, transcript: srt });
+  const open = { id: 'open', role: 'cutaway' as const, place: 'opening' as const, moment: 'what is this about' };
+  const end = { id: 'end', role: 'cutaway' as const, place: 'ending' as const, moment: 'how it all went' };
+
+  // One of each, looking at the plan as it will be.
+  await assert.rejects(castBeats({ dir: d, beats: [open, { ...open, id: 'other' }] }), /would both be the opening/);
+  await assert.rejects(castBeats({ dir: d, beats: [{ ...open, place: 'middle' as never }] }), /"opening" or "ending", not "middle"/);
+  await assert.rejects(castBeats({ dir: d, beats: [{ ...open, offset: 1 }] }), /takes no offset/);
+  await castBeats({ dir: d, beats: [open, end] });
+  await assert.rejects(castBeats({ dir: d, beats: [{ ...open, id: 'other' }] }), /open and other would both be the opening/);
+  await assert.rejects(pickMemes({ dir: d, picks: [{ beat: 'end', file: own('mid.mp4'), offset: 1 }] }), /takes no offset/);
+
+  const lengths = async (a: string, b: string) => {
+    const { plan, outcomes } = await pickMemes({ dir: d, picks: [{ beat: 'open', file: own(a) }, { beat: 'end', file: own(b) }] });
+    assert.ok(outcomes.every((o) => o.ok), JSON.stringify(outcomes));
+    return plan.beats.map((b) => Math.round(b.asset!.duration * 10) / 10);
+  };
+  assert.deepEqual(await lengths('mid.mp4', 'long.mp4'), [2.5, 4], 'too long: the best part');
+  assert.deepEqual(await lengths('short.mp4', 'mid.mp4'), [3.4, 7], 'short enough: in full');
+
+  // Skipping the first moment doesn't cost the last one.
+  const later = await pickMemes({ dir: d, picks: [{ beat: 'open', file: own('short.mp4'), start: 0.4 }, { beat: 'end', start: 0.5 }] });
+  assert.deepEqual(later.plan.beats.map((b) => Math.round(b.asset!.duration * 10) / 10), [3, 6.5]);
+  await lengths('short.mp4', 'mid.mp4');
+
+  // A mistake in one part of a call leaves the other parts undone, not half done.
+  const files = () => loadPlan(d).beats.map((b) => [b.asset?.confirmed, existsSync(join(d, b.asset!.file))]);
+  await assert.rejects(pickMemes({ dir: d, reject: [{ beat: 'open' }], confirm: ['end'], picks: [{ beat: 'end', offset: 0.5 }] }), /takes no offset/);
+  assert.deepEqual(files(), [[false, true], [false, true]]);
+
+  await pickMemes({ dir: d, confirm: ['open', 'end'] });
+  const out = await placeMemes({ dir: d, render: 'draft' });
+  assert.deepEqual(out.timeline.issues, []);
+  near(out.timeline.total, 3.4 + 8 + 7);
+  const file = out.rendered!.path;
+  near((await probe(file)).duration!, 18.4, 0.1);
+  assert.ok(is(await pixel(file, 1), 'red') && is(await pixel(file, 4.5), 'blue') && is(await pixel(file, 17), 'red'));
+
+  // Swapping both in one call works, and each keeps its clip.
+  const swapped = await castBeats({ dir: d, beats: [{ ...open, place: 'ending' }, { ...end, place: 'opening' }] });
+  assert.deepEqual(swapped.plan.beats.map((b) => [b.id, b.place, !!b.asset]).sort(), [['end', 'opening', true], ['open', 'ending', true]]);
+  assert.match(describeCast({ ...swapped, hasImage: false }), /end keeps the 7s it was cut to for the ending/);
+});
+
+test('a clip that moves from a line to the end keeps its cut, and says how to get all of it', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'moved');
+  const seven = join(root, 'seven.mp4');
+  await ff('-f', 'lavfi', '-i', 'color=c=red:s=360x640:r=30:d=7', '-f', 'lavfi', '-i', 'sine=f=500:d=7', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', seven);
+  await readVideo({ dir: d, video, transcript: srt });
+  const b = { id: 'x', role: 'cutaway' as const, moment: 'it broke' };
+  await castBeats({ dir: d, beats: [{ ...b, after_line: 2 }] });
+  const cut = (await pickMemes({ dir: d, picks: [{ beat: 'x', file: seven }] })).plan.beats[0]!.asset!.duration;
+  near(cut, 2.5, 0.1);
+  const moved = await castBeats({ dir: d, beats: [{ ...b, place: 'ending' }] });
+  assert.equal(moved.plan.beats[0]!.asset!.duration, cut);
+  assert.match(describeCast({ ...moved, hasImage: false }), /keeps the 2\.\d+s it was cut to for its line/);
+  near((await pickMemes({ dir: d, picks: [{ beat: 'x', file: seven }] })).plan.beats[0]!.asset!.duration, 7, 0.1);
+});
+
+test('a green-screen ending freezes the last picture, also when the sound of the film runs on', { skip, timeout: 60_000 }, async () => {
+  const film = join(root, 'tail.mp4');
+  const d = join(root, 'tail');
+  // 3 s of picture, 4 s of sound.
+  await ff('-f', 'lavfi', '-i', 'color=c=blue:s=360x640:r=30:d=3', '-f', 'lavfi', '-i', 'sine=f=300:d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', film);
+  await readVideo({ dir: d, video: film, transcript: srt });
+  await castBeats({ dir: d, beats: [{ id: 'e', role: 'cutaway', place: 'ending', moment: 'he walks in' }] });
+  const { plan, outcomes } = await pickMemes({ dir: d, picks: [{ beat: 'e', file: join(root, 'template.mp4'), start: 2, end: 5 }] });
+  assert.ok(outcomes[0]!.ok, outcomes[0]!.detail);
+  const file = join(d, plan.beats[0]!.asset!.file);
+  assert.equal((await probe(file)).hasVideo, true);
+  assert.ok(is(await pixel(file, 1, '60:60:10:10'), 'blue') && is(await pixel(file, 1, '60:60:150:400'), 'red'));
+});
+
+test('a pick that fails leaves the clip that was there', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'keep');
+  const text = join(root, 'broken.mp4');
+  await readVideo({ dir: d, video, transcript: srt });
+  await castBeats({ dir: d, beats: [{ id: 'k', role: 'cutaway', after_line: 2, moment: 'it broke' }] });
+  const first = (await pickMemes({ dir: d, picks: [{ beat: 'k', file: join(root, 'home', 'packs', 'demo', 'media', 'reaction.mp4') }] })).plan.beats[0]!.asset!.file;
+  // A picture whose data stops after the header: it can be looked at, but not prepared.
+  await ff('-f', 'lavfi', '-i', 'testsrc=s=320x180:d=2', '-c:v', 'libx264', '-movflags', '+faststart', text);
+  writeFileSync(text, readFileSync(text).subarray(0, 2500));
+  const { outcomes, plan } = await pickMemes({ dir: d, picks: [{ beat: 'k', file: text }] });
+  assert.equal(outcomes[0]!.ok, false, outcomes[0]!.detail);
+  assert.equal(plan.beats[0]!.asset!.file, first);
+  assert.ok(existsSync(join(d, first)));
+});
+
+test('a film goes on after the last word of its voice-over', { skip, timeout: 60_000 }, async () => {
+  const voice = join(root, 'voice.wav');
+  await ff('-f', 'lavfi', '-i', 'sine=f=300:d=4', voice);
+  const { plan } = await readVideo({ dir: join(root, 'longer'), video: voice, transcript: srt, scenes: [{ start: 0, end: 4, text: 'talk' }, { start: 4, end: 6.5, text: 'logo' }] });
+  assert.equal(plan.video.canvas.duration, 6.5);
 });

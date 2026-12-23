@@ -136,6 +136,8 @@ test('mergeResults: best guesses from the index take turns with live results', a
   assert.deepEqual(ids(10), ['index:strong', 'index:loose1', 'youtube:a', 'myinstants:c', 'index:loose2', 'youtube:b']);
   assert.deepEqual(ids(3), ['index:strong', 'index:loose1', 'youtube:a']);
   assert.deepEqual(ids(5, []), ['index:strong', 'index:loose1', 'index:loose2']);
+  // The index can't read Korean: its best guesses are random, so they wait.
+  assert.deepEqual(mergeResults(index, live, 10, '고양이 밈').map((r: { id: string }) => r.id), ['index:strong', 'youtube:a', 'myinstants:c', 'youtube:b', 'index:loose1', 'index:loose2']);
 });
 
 test('overlap: short tokens do not prefix-match longer words ("chi" is not "child")', () => {

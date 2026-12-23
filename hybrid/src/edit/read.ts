@@ -79,7 +79,8 @@ export async function readVideo(o: ReadOptions): Promise<{ plan: MemePlan; image
     width: o.canvas?.width ?? info?.width ?? before?.width ?? 1920,
     height: o.canvas?.height ?? info?.height ?? before?.height ?? 1080,
     fps: o.canvas?.fps ?? info?.fps ?? before?.fps ?? 30,
-    duration: r3(o.canvas?.duration ?? info?.duration ?? spoken),
+    // Scenes can go on after the last word of a voice-over. Only a picture says how long the film is.
+    duration: r3(o.canvas?.duration ?? (info?.duration === undefined ? spoken : info.hasVideo ? info.duration : Math.max(info.duration, scenes?.at(-1)?.end ?? 0))),
   };
 
   let sound: [number, number][] = [];
@@ -205,7 +206,7 @@ export function describeVideo(plan: MemePlan, extra: { notes: string[]; frameTim
   const b = budget(c.duration, plan.style);
   const out = [
     `${v.source ?? 'No video yet'}${v.source && v.hasVideo === false ? ' (sound only)' : ''} · ${c.width}x${c.height} · ${c.fps} fps · ${clock(c.duration)}${v.lufs !== undefined ? ` · ${v.lufs} LUFS` : ''}${v.language ? ` · language ${v.language}` : ''}`,
-    `Style ${plan.style}: ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} meme moment(s) for this length. Purpose: ${plan.purpose}.`,
+    `Style ${plan.style}: ${b.min === b.max ? b.max : `${b.min} to ${b.max}`} meme moment(s) for this length. An opening and an ending clip come on top. Purpose: ${plan.purpose}.`,
     '',
     v.transcript === 'scenes' ? 'Scenes, used as lines (number, time, what is on screen):' : 'Lines (number, time, text, quiet after it):',
   ];

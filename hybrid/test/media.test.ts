@@ -226,3 +226,40 @@ test('leftovers of killed downloads go after an hour, everything else stays', ()
   sweep(d, (n) => n.includes('.raw-'));
   assert.deepEqual(['x.raw-abc.mp4', 'new.raw-abc.mp4', 'kept.mp4'].map((n) => existsSync(join(d, n))), [false, true, true]);
 });
+
+test('sound boosted past full scale is still brought to the normal level', { skip }, async () => {
+  const src = join(dir, 'loud.wav');
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=d=2:a=0.9', '-ar', '44100', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const out = await prepareMeme({ input: src, volume: 12, loudnorm: true, format: 'wav', outDir: dir });
+  const level = await run(ffmpeg!, ['-hide_banner', '-nostats', '-i', out.path, '-af', 'ebur128', '-f', 'null', '-']);
+  const i = Number(/I:\s+(-?[\d.]+) LUFS/.exec(level.stderr.split('Summary:').at(-1) ?? '')?.[1]);
+  assert.ok(Math.abs(i + 16) <= 3, `integrated loudness ${i} LUFS`);
+});
+
+test('transparency counts wherever it is: late in a GIF, or only in the corners', { skip }, async () => {
+  const make = async (name: string, ...args: string[]) => {
+    const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', ...args, join(dir, name)]);
+    assert.equal(r.code, 0, r.stderr);
+    return (await probe(join(dir, name))).hasAlpha;
+  };
+  const late = "color=c=red:s=80x80:r=10:d=4,format=rgba,geq=r=200:g=30:b=30:a='if(gte(T,2)*lt(X,40),0,255)',split[a][b];[a]palettegen=reserve_transparent=1[p];[b][p]paletteuse";
+  const corner = "color=c=red:s=1000x1000,format=rgba,geq=r=200:g=30:b=30:a='if(lt(X,7)*lt(Y,7),0,255)'";
+  // By default ffmpeg's GIF encoder paints over the pixels that turn transparent later.
+  assert.equal(await make('late.gif', late, '-gifflags', '-transdiff-offsetting'), true);
+  assert.equal(await make('corner.png', corner, '-frames:v', '1', '-update', '1'), true);
+  assert.equal(await make('solid.gif', 'color=c=red:s=80x80:r=10:d=1'), false);
+  assert.equal(await make('solid.png', 'color=c=red:s=80x80,format=rgba', '-frames:v', '1', '-update', '1'), false);
+});
+
+test('a cut-out never replaces the picture it was made from, and long names work', { skip }, async () => {
+  const src = join(dir, 'face.png');
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=white:s=200x200,drawbox=x=60:y=60:w=80:h=80:color=red:t=fill', '-frames:v', '1', '-update', '1', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const before = readFileSync(src);
+  await assert.rejects(prepareMeme({ input: src, cutout: true, output: src }), /would replace the input/);
+  await assert.rejects(prepareMeme({ input: src, cutout: true, delogo: { x: 1, y: 1, w: 9, h: 9 }, outDir: dir }), /Use delogo first/);
+  assert.ok(readFileSync(src).equals(before));
+  const long = join(dir, `${'a'.repeat(240)}.jpg`);
+  assert.equal((await prepareMeme({ input: src, output: long })).path, long);
+});

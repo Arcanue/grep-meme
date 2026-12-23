@@ -191,7 +191,7 @@ export function findYtdlp(autoInstall = true): Promise<string> {
 
 /** Base args for every yt-dlp call. */
 export function ytdlpBaseArgs(): string[] {
-  const args = ['--no-warnings', '--no-playlist', '--no-progress', '--ignore-config'];
+  const args = ['--no-warnings', '--no-playlist', '--no-progress', '--ignore-config', '--no-mtime'];
   const { ffmpeg } = findFfmpeg();
   if (ffmpeg) args.push('--ffmpeg-location', ffmpeg);
   return args;

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ensureDir, paths } from './config.ts';
 import { writeFileAtomic } from './util.ts';
+import type { Place } from './edit/types.ts';
 
 /**
  * What grep-meme learned from past edits: which video really is a given meme, which ones were wrong,
@@ -10,6 +11,8 @@ export interface ConfirmedPick {
   url: string;
   start?: number;
   end?: number;
+  /** What start and end were cut for: the opening or the ending of a video. Without it, a line. */
+  place?: Place;
   title?: string;
   at: string;
 }

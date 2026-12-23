@@ -121,6 +121,8 @@ export async function measureLoudness(input: string, preFilters: string[], start
     const v = ['input_i', 'input_tp', 'input_lra', 'input_thresh', 'target_offset'].map((k) => Number(j[k]));
     if (!v.every(Number.isFinite)) return undefined;
     const [i, tp, lra, thresh, offset] = v as [number, number, number, number, number];
+    // Sound boosted past full scale measures above 0, which the second pass doesn't accept.
+    if (i > 0 || thresh > 0 || [i, tp, thresh, offset].some((x) => Math.abs(x) > 99) || lra > 99) return undefined;
     return `${LOUDNORM}:measured_I=${i}:measured_TP=${tp}:measured_LRA=${lra}:measured_thresh=${thresh}:offset=${offset}:linear=true`;
   } catch {
     return undefined;
@@ -321,7 +323,7 @@ export async function prepareMeme(o: PrepOptions): Promise<PrepResult> {
   // Encode to a hidden temp name beside the output and rename only when it is complete and has streams:
   // a killed or failed encode used to leave a truncated file under the final name, which callers (the
   // fetch cache) then treated as done forever.
-  const tmpOut = join(dirname(out), `.${basename(out, extname(out))}.${Math.random().toString(36).slice(2, 8)}.partial${extname(out)}`);
+  const tmpOut = join(dirname(out), `.${Math.random().toString(36).slice(2, 10)}.partial${extname(out)}`);
   args[args.length - 1] = tmpOut;
   try {
     const r = await run(ffmpeg, args, { timeoutMs: 15 * 60_000 });

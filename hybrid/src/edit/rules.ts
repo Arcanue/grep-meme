@@ -1,4 +1,4 @@
-import type { Canvas, Position, Role, Style } from './types.ts';
+import type { Canvas, Place, Position, Role, Style } from './types.ts';
 import { RIGHTS, type Kind } from '../types.ts';
 
 /**
@@ -35,7 +35,17 @@ const NARRATED_HOLD: Partial<Record<Role, { ideal: number; max: number }>> = {
   cutaway: { ideal: 2, max: 4 },
   overlay: { ideal: 2, max: 5 },
 };
-export const holdFor = (role: Role, style: Style) => (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
+/**
+ * The clip that opens or closes the video has the screen to itself, so up to `max` it plays in full. A longer
+ * one is cut to its best `ideal` seconds. An opening is short: people decide right there whether to stay.
+ */
+const PLACE_HOLD: Record<Place, { ideal: number; max: number }> = {
+  opening: { ideal: 2.5, max: 4 },
+  ending: { ideal: 4, max: 10 },
+};
+/** A clip of 4 seconds at 29.97 fps measures 4.004: that is not too long. */
+export const HOLD_SLACK = 0.1;
+export const holdFor = (role: Role, style: Style, place?: Place) => (place && PLACE_HOLD[place]) || (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
 /** Narrated: a meme makes way for the next one, but only once it has been seen. */
 export const MIN_SEEN_SECONDS = 0.8;
 

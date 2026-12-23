@@ -16,7 +16,7 @@ import { EXPORTS } from './edit/export.ts';
 import { describePicks, pickMemes } from './edit/pick.ts';
 import { withPlanLock } from './edit/plan.ts';
 import { describeVideo, readVideo } from './edit/read.ts';
-import { POSITIONS, ROLES, STYLES } from './edit/types.ts';
+import { PLACES, POSITIONS, ROLES, STYLES } from './edit/types.ts';
 import { KINDS, SOURCES, type MemeResult } from './types.ts';
 import { log } from './util.ts';
 
@@ -183,7 +183,7 @@ export function createServer(): McpServer {
         start: z.number().min(0).optional().describe('Trim start in seconds (source timeline).'),
         end: z.number().positive().optional().describe('Trim end in seconds.'),
         dest_dir: z.string().optional().describe('Absolute path or path relative to the server cwd to copy the file into.'),
-        filename: z.string().optional().describe('Filename for the copy (extension added if missing).'),
+        filename: z.string().optional().describe('Filename for the copy, without folders. The extension follows the real format of the file.'),
         max_height: z.number().int().positive().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
         audio: z.boolean().optional().describe('Also save an mp3 of the audio next to a video result (default true).'),
       },
@@ -412,10 +412,11 @@ function registerEditTools(server: McpServer): void {
             z.object({
               id: z.string().optional().describe('Short name such as "friday-boom". Reuse it to replace that beat.'),
               role: z.enum(ROLES).describe('cutaway: a clip fills the screen. overlay: a sticker, GIF or cut-out picture on top. sound: a sound effect only. zoom: punch in on the video itself; needs no clip and no rights.'),
+              place: z.enum(PLACES).optional().describe('Cutaways only: the clip that starts the video ("opening") or closes it ("ending"). The film waits while it plays with its sound, in every style: in full up to 4 s in front and 10 s at the end, a longer clip only its best part. One of each, on top of the usual number of memes. Needs no line.'),
               after_line: z.number().int().positive().optional().describe('React after this line. The usual choice for cutaways and overlays.'),
               on_line: z.number().int().positive().optional().describe('Land on the start of this line.'),
               on_word: z.string().optional().describe('With on_line: land on this word. Best for zooms and hits.'),
-              at: z.number().min(0).optional().describe('Exact second in the original video, when no line fits. Give exactly one of after_line, on_line or at.'),
+              at: z.number().min(0).optional().describe('Exact second in the original video, when no line fits. Give exactly one of place, after_line, on_line or at.'),
               offset: z.number().min(-10).max(10).optional().describe('Seconds to add to the anchor.'),
               moment: z.string().min(3).describe('What happens here and what the reaction should say, e.g. "she insists it is a feature; nobody believes her". Used to judge how well a meme fits.'),
               queries: z.array(z.string()).max(4).optional().describe('1-3 searches of 2-6 words from different angles: a quote, a named meme, a feeling. Default: the moment itself.'),

@@ -94,8 +94,8 @@ export const settings = {
   hfEndpoint: (env('HF_ENDPOINT') ?? 'https://huggingface.co').replace(/\/+$/, ''),
   hfToken: env('HF_TOKEN') ?? env('GREP_MEME_HF_TOKEN'),
   timeoutMs: positive(env('GREP_MEME_TIMEOUT_MS'), 15_000),
-  /** How long cached registry/blocklist copies stay fresh (ms). */
-  registryTtlMs: positive(env('GREP_MEME_PACKS_REGISTRY_TTL_MS'), 6 * 3600_000),
+  /** How long cached registry/blocklist copies stay fresh (ms); 0 asks every time. */
+  registryTtlMs: Number(env('GREP_MEME_PACKS_REGISTRY_TTL_MS')) === 0 && env('GREP_MEME_PACKS_REGISTRY_TTL_MS') ? 0 : positive(env('GREP_MEME_PACKS_REGISTRY_TTL_MS'), 6 * 3600_000),
 };
 
 export function rightsRank(r: Rights | undefined): number {

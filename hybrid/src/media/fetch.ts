@@ -5,7 +5,7 @@ import { getMeme } from '../engine.ts';
 import { rememberResolved, resolveRecipe, whyFailed, type Resolution } from '../providers/youtube.ts';
 import { recall, remember } from '../store.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
-import { rejectionCount } from '../memory.ts';
+import { rejectionCount, videoKey } from '../memory.ts';
 import { download, extOf, hash, localPath, log, slugify } from '../util.ts';
 import { runYtdlp, sweep } from './bin.ts';
 import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
@@ -16,6 +16,8 @@ export interface FetchOptions {
   url?: string;
   /** With id: take exactly this video, the one a clip already came from, and no other. */
   video?: string;
+  /** With id: the whole clip the index knows, not the part of it that was confirmed in an earlier edit. */
+  whole?: boolean;
   format?: OutFormat | 'original';
   start?: number;
   end?: number;
@@ -186,6 +188,10 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   const notes: string[] = [];
   const intent = { title: meme.title, quote: meme.quote, tags: meme.tags, kind: meme.kind };
   let resolved: Resolution | undefined = meme.recipe && (o.video ? { url: o.video, via: 'confirmed' } : await resolveRecipe(meme.id, meme.recipe, intent));
+  if (o.whole && resolved?.via === 'confirmed') {
+    const own = meme.recipe!.url && videoKey(meme.recipe!.url) === videoKey(resolved.url) ? meme.recipe! : undefined;
+    resolved = { ...resolved, start: own?.start, end: own?.end };
+  }
   const first = resolved?.url;
   // Times belong to one video, so neither the known window nor the caller's times carry over to a replacement.
   // A single time given by the caller moves that side of the known window, as long as something is left of it.
