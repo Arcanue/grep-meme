@@ -111,8 +111,10 @@ export type Place = (typeof PLACES)[number];
 export interface Beat {
   id: string;
   role: Role;
-  /** Anchor: exactly one of place / afterLine / onLine / at. */
-  /** The clip that starts the video or the one that closes it: full screen, with its sound, while the film waits. */
+  /**
+   * Anchor: exactly one of place / afterLine / onLine / at.
+   * place: the clip that starts the video or the one that closes it, full screen while the film waits.
+   */
   place?: Place;
   afterLine?: number;
   onLine?: number;

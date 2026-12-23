@@ -32,7 +32,7 @@ Use real evidence and take it from the source. Never make up a headline, a post,
 - **Full screen for the best ones,** when there is nothing on screen that people still need to read.
 - **Label them.** A `label` turns a picture everybody knows into a joke about this story: "THE INTERN" on a smug face, "OUR TEST SUITE" on a sleeping guard. Name who or what it stands for; don't explain the joke.
 - **Not every line.** Leave a shot alone while people have to read or follow it. A meme that only repeats the word just spoken is filler.
-- **One clip may speak.** When the sound of a clip is the joke, use `mode: "insert"` with `mute: false`. The voice stops for it, so do it once. A clip that opens or closes the video (`place`) always keeps its sound.
+- **One clip may speak.** When the sound of a clip is the joke, use `mode: "insert"` with `mute: false`. The voice stops for it, so do it once. A clip that opens or closes the video (`place`) keeps its sound without that, unless you set `mute: true`.
 - **Sounds are welcome,** short and low: a click on a cut, a thud under a number. Not under every meme.
 
 ## Before you call it done

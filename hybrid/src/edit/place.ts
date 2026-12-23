@@ -1,4 +1,4 @@
-import { DEFAULT_VOICE_LUFS, DUCK_DB, HOLD, LEVEL, MIN_SEEN_SECONDS, PEAK_CEILING_DB, PLACE_HOLD_MAX, TIMING, ZOOM_SCALE, budget, holdFor, isCleared, overlayBox } from './rules.ts';
+import { DEFAULT_VOICE_LUFS, DUCK_DB, HOLD, LEVEL, MIN_SEEN_SECONDS, PEAK_CEILING_DB, TIMING, ZOOM_SCALE, budget, holdFor, isCleared, overlayBox } from './rules.ts';
 import { clock, r3, wordTime } from './transcript.ts';
 import type { Beat, Issue, Item, Line, MemePlan, Timeline, VideoMap } from './types.ts';
 
@@ -63,6 +63,8 @@ export function compile(plan: MemePlan): Timeline {
   // A quick voice-over never waits for a meme: pictures are silent on top of it unless the beat says otherwise.
   const narrated = plan.style === 'narrated' && !scenes;
 
+  const ending = plan.beats.some((b) => b.place === 'ending');
+
   const items: Item[] = [];
   /** Where an item belongs in the original. A sound starts before its line but still belongs to it. */
   const place = new Map<Item, number>();
@@ -116,6 +118,12 @@ export function compile(plan: MemePlan): Timeline {
     // A picture still up when the film ends just ends with it.
     const left = canvas.duration - srcAt;
     if (narrated && !beat.place && !beat.mode && left >= MIN_SEEN_SECONDS && (beat.role === 'overlay' || (beat.role === 'cutaway' && spokenAfter))) hold = r3(Math.min(hold, left));
+    // Nothing hangs over into the ending: that clip has the screen and the sound to itself.
+    const free = snap(canvas.duration) - srcAt;
+    if (ending && !beat.place && free < hold && (beat.role !== 'cutaway' || beat.mode === 'over')) {
+      if (free < Math.min(hold, MIN_SEEN_SECONDS) - frame) warn(beat.id, `Only ${Math.max(0, free).toFixed(1)}s of it plays before the ending starts. Move it earlier, or drop it.`);
+      hold = r3(Math.max(0, free));
+    }
     const talkedOver = narrated && !beat.place && beat.role !== 'sound' && beat.mute === undefined && beat.mode !== 'insert' && spokenAfter;
     const audible = !!a?.hasAudio && !(beat.mute ?? talkedOver);
 
@@ -128,8 +136,8 @@ export function compile(plan: MemePlan): Timeline {
       if (mode === 'over' && audible && hold > room + TIMING.spillSeconds) warn(beat.id, 'Its sound plays over someone talking. Mute it, shorten it, or use mode "insert".');
       if (mode === 'insert' && midway && !beat.place) warn(beat.id, `Pauses the video in the middle of a ${scenes ? 'scene' : 'line'}. Anchor it after a line instead.`);
     } else if (srcAt + hold > canvas.duration + 0.25) warn(beat.id, `Runs ${(srcAt + hold - canvas.duration).toFixed(1)}s past the end of the video and will be cut off.`);
-    const longest = beat.place ? PLACE_HOLD_MAX : holdFor(beat.role, plan.style).max;
-    if (hold > longest) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.role}s stop being funny after about ${longest}s.`);
+    const longest = holdFor(beat.role, plan.style, beat.place).max;
+    if (hold > longest) warn(beat.id, `Holds for ${hold.toFixed(1)}s; ${beat.place === 'opening' ? 'people leave an opening' : beat.place ? 'an ending drags' : `${beat.role}s stop being funny`} after about ${longest}s.`);
 
     const item: Item = {
       beat: beat.id,
@@ -175,7 +183,8 @@ export function compile(plan: MemePlan): Timeline {
   }
 
   const from = (i: Item) => i.at + (early.get(i) ?? 0);
-  const overlaps = (x: Item, y: Item, slack = 0) => from(x) < y.at + y.hold + slack && from(y) < x.at + x.hold + slack;
+  // Lengths are rounded to a millisecond, so clips that touch can seem to overlap by less than a frame.
+  const overlaps = (x: Item, y: Item, slack = -frame / 2) => from(x) < y.at + y.hold + slack && from(y) < x.at + x.hold + slack;
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
       const [x, y] = [items[i]!, items[j]!];

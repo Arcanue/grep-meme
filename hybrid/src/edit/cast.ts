@@ -11,7 +11,7 @@ import { budget, holdFor, isCleared, kindsFor } from './rules.ts';
 import { sheet, type Cell } from './sheet.ts';
 import { clock, wordTime } from './transcript.ts';
 import { momentsOf } from './place.ts';
-import type { Beat, Candidate, MemePlan, Place, Position, Role } from './types.ts';
+import { PLACES, type Beat, type Candidate, type MemePlan, type Place, type Position, type Role } from './types.ts';
 
 export interface BeatInput {
   id?: string;
@@ -51,13 +51,18 @@ export function rightsLabel(r: MemeResult): string {
   return 'third-party';
 }
 
+/** The film waits for its opening and its ending, so neither can be shifted or play over it. */
+export function checkPlace(id: string, b: { place?: Place; role: Role; offset?: number; mode?: 'over' | 'insert' }): void {
+  if (!b.place) return;
+  if (!PLACES.includes(b.place)) throw new Error(`Beat ${id}: place is "opening" or "ending", not "${b.place}".`);
+  if (b.role !== 'cutaway') throw new Error(`Beat ${id}: the ${b.place} is a clip that fills the screen, so its role is cutaway.`);
+  if (b.offset || b.mode === 'over') throw new Error(`Beat ${id}: the ${b.place} plays before or after the film, so it takes no offset and no mode "over".`);
+}
+
 function toBeat(input: BeatInput, plan: MemePlan, id: string): Beat {
   const anchors = [input.place, input.after_line, input.on_line, input.at].filter((x) => x !== undefined);
   if (anchors.length !== 1) throw new Error(`Beat ${id}: give exactly one of place, after_line, on_line or at.`);
-  if (input.place && input.role !== 'cutaway') throw new Error(`Beat ${id}: the ${input.place} is a clip that fills the screen, so its role is cutaway.`);
-  if (input.place && (input.offset || input.mode === 'over')) throw new Error(`Beat ${id}: the ${input.place} plays before or after the film, so it takes no offset and no mode "over".`);
-  const taken = input.place && plan.beats.find((b) => b.place === input.place && b.id !== id);
-  if (taken) throw new Error(`Beat ${id}: ${taken.id} is already the ${input.place}. Remove it, or send this one with its id.`);
+  checkPlace(id, input);
   const n = input.after_line ?? input.on_line;
   const line = n !== undefined ? plan.video.lines.find((l) => l.n === n) : undefined;
   if (n !== undefined && !line) throw new Error(`Beat ${id}: there is no line ${n}. Lines run from 1 to ${plan.video.lines.length}.`);
@@ -124,7 +129,7 @@ function judge(r: MemeResult, fit: number, beat: Beat, plan: MemePlan, project: 
   else if (r.source === 'packs') score += 0.12;
   if (r.quote) why.push(`says "${r.quote.slice(0, 60)}"`);
 
-  const { ideal, max } = holdFor(beat.role, plan.style);
+  const { ideal, max } = holdFor(beat.role, plan.style, beat.place);
   if (r.duration) {
     if (r.duration <= Math.max(max, ideal * 2)) score += 0.08;
     else if (r.duration > 20) score -= 0.08;
@@ -192,9 +197,16 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
     taken.add(id);
     return toBeat(input, plan, id);
   });
+  // Look at the plan as it will be, so two beats can swap places in one call.
+  const after = [...plan.beats.filter((b) => !cast.some((c) => c.id === b.id)), ...cast];
+  for (const place of PLACES) {
+    const both = after.filter((b) => b.place === place).map((b) => b.id);
+    if (both.length > 1) throw new Error(`${both.join(' and ')} would both be the ${place}. Keep one: remove the other, or give it a line.`);
+  }
 
   // Same joke, other timing: keep the clip that was already picked and looked at.
   const kept = new Set<Beat>();
+  const errors = new Set<string>();
   for (const beat of cast) {
     const old = plan.beats.find((b) => b.id === beat.id);
     if (!old?.asset || o.sources?.length || o.perBeat) continue;
@@ -203,9 +215,9 @@ export async function castBeats(o: CastOptions): Promise<{ plan: MemePlan; image
     Object.assign(beat, { candidates: old.candidates, picked: old.picked, asset: old.asset }, old.label ? { label: old.label } : {}, old.labelAt ? { labelAt: old.labelAt } : {}, old.cutout !== undefined ? { cutout: old.cutout } : {});
     if (!old.label) delete beat.label;
     kept.add(beat);
+    if (beat.place && !old.place) errors.add(`${beat.id} keeps the ${old.asset.duration}s it had on its line. Pick the same clip again to give it the length of an ${beat.place}.`);
   }
 
-  const errors = new Set<string>();
   const pools = await mapLimit(cast, 3, async (beat) => {
     if (kept.has(beat)) return [] as Scored[];
     if (!(beat.kinds ?? kindsFor(beat.role, beat.place ? 'balanced' : plan.style)).length) return [] as Scored[];

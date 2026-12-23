@@ -1,5 +1,5 @@
 import { requireFfmpeg, run, runBuffer } from '../media/bin.ts';
-import { inputArgs } from '../media/probe.ts';
+import { inputArgs, probe } from '../media/probe.ts';
 import { HOP } from './audio.ts';
 import type { Canvas } from './types.ts';
 
@@ -73,15 +73,20 @@ export function firstPicture(empty: [number, number][]): number {
 export async function overBackdrop(o: { keyed: string; output: string; canvas: Canvas; fill: boolean; video?: string; at: number }): Promise<void> {
   const { ffmpeg } = requireFfmpeg();
   const { width: W, height: H, fps } = o.canvas;
-  const back = o.video
-    ? ['-ss', Math.max(0, o.at).toFixed(3), '-i', o.video]
-    : ['-f', 'lavfi', '-i', `color=c=0x141414:s=${W}x${H}:r=${fps}:d=1`];
-  const r = await run(ffmpeg, [
-    '-v', 'error', '-y', ...back, ...inputArgs(o.keyed),
-    '-filter_complex',
-    `[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,format=yuv420p,fps=${fps},tpad=stop=-1:stop_mode=clone[b];` +
-      `[1:v]setpts=PTS-STARTPTS,fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=${o.fill ? `increase,crop=${W}:${H}` : 'decrease'}[f];[b][f]overlay=(W-w)/2:H-h:shortest=1[v]`,
-    '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o.output,
-  ], { timeoutMs: 5 * 60_000 });
-  if (r.code !== 0) throw new Error(`Could not put the green-screen clip over the video: ${r.stderr.slice(-300)}`);
+  // The sound of a film often outlasts its picture, so near the end there may be no frame left: step back to one.
+  for (const back of o.video ? [0, 0.5, 2, 10, o.at] : [0]) {
+    const input = o.video
+      ? ['-ss', Math.max(0, o.at - back).toFixed(3), '-i', o.video]
+      : ['-f', 'lavfi', '-i', `color=c=0x141414:s=${W}x${H}:r=${fps}:d=1`];
+    const r = await run(ffmpeg, [
+      '-v', 'error', '-y', ...input, ...inputArgs(o.keyed),
+      '-filter_complex',
+      `[0:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},setsar=1,format=yuv420p,fps=${fps},tpad=stop=-1:stop_mode=clone[b];` +
+        `[1:v]setpts=PTS-STARTPTS,fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=${o.fill ? `increase,crop=${W}:${H}` : 'decrease'}[f];[b][f]overlay=(W-w)/2:H-h:shortest=1[v]`,
+      '-map', '[v]', '-map', '1:a?', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', o.output,
+    ], { timeoutMs: 5 * 60_000 });
+    if (r.code !== 0) throw new Error(`Could not put the green-screen clip over the video: ${r.stderr.slice(-300)}`);
+    if ((await probe(o.output)).hasVideo) return;
+  }
+  throw new Error('Could not put the green-screen clip over the video: no picture found in it.');
 }

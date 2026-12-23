@@ -13,7 +13,7 @@ import type { Kind, MemeResult } from '../types.ts';
 import { mapLimit, slugify } from '../util.ts';
 import { transcribe } from './asr.ts';
 import { bestWindow, decodeMono, envelope, loudness, onsetOf } from './audio.ts';
-import { rightsLabel } from './cast.ts';
+import { checkPlace, rightsLabel } from './cast.ts';
 import { firstPicture, hideEmpty, lookAtFile, overBackdrop } from './picture.ts';
 import { anchorOf } from './place.ts';
 import { loadPlan, savePlan } from './plan.ts';
@@ -87,7 +87,9 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
   let trimmed: { start?: number; end?: number } = {};
   let source: Asset['source'];
   let replaced = false;
-  const want = pick.hold ?? beat.hold ?? holdFor(beat.role, plan.style).ideal;
+  const { ideal, max } = holdFor(beat.role, plan.style, beat.place);
+  const asked = pick.hold ?? beat.hold;
+  const want = asked ?? ideal;
   const until = pick.end ?? (pick.start === undefined ? undefined : pick.start + want);
   const had = same?.source;
   const covers = had && existsSync(had.file) && (pick.start ?? 0) >= (had.start ?? 0) - 0.05 && (until ?? 0) <= (had.end ?? Infinity) + 0.05;
@@ -142,7 +144,8 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
   if (end !== undefined && end <= start) throw new Error(`end must be after start (source seconds${offset ? `; this clip begins at ${offset}s` : ''}).`);
   if (end === undefined && !still) {
     const length = src.duration ?? want;
-    if (windowed || length <= want * 1.15) end = Math.min(length, Math.max(want, windowed ? length : 0));
+    const whole = windowed || (beat.place !== undefined && asked === undefined && length <= max);
+    if (whole || length <= want * 1.15) end = whole ? length : Math.min(length, want);
     else if (src.hasAudio) ({ start, end } = bestWindow(hideEmpty(envelope(await decodeMono(input)), look?.empty ?? []), want));
     else {
       start = Math.min(firstPicture(look?.empty ?? []), Math.max(0, length - want));
@@ -292,6 +295,7 @@ export async function pickMemes(o: PickOptions): Promise<{ plan: MemePlan; image
     const beat = find(p.beat);
     if (beat.role === 'zoom') throw new Error(`Beat "${p.beat}" is a zoom: it uses the video itself and needs no pick.`);
     if ([p.choice, p.url, p.file].filter(Boolean).length > 1) throw new Error(`Beat "${p.beat}": pass only one of choice, url or file.`);
+    checkPlace(beat.id, { ...p, place: beat.place, role: beat.role });
     applyOverrides(beat, p);
     if (!p.choice && !p.url && !p.file) {
       const same = beat.asset?.id;

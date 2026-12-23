@@ -1,4 +1,4 @@
-import type { Canvas, Position, Role, Style } from './types.ts';
+import type { Canvas, Place, Position, Role, Style } from './types.ts';
 import { RIGHTS, type Kind } from '../types.ts';
 
 /**
@@ -35,7 +35,15 @@ const NARRATED_HOLD: Partial<Record<Role, { ideal: number; max: number }>> = {
   cutaway: { ideal: 2, max: 4 },
   overlay: { ideal: 2, max: 5 },
 };
-export const holdFor = (role: Role, style: Style) => (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
+/**
+ * The clip that opens or closes the video has the screen to itself, so up to `max` it plays in full. A longer
+ * one is cut to its best `ideal` seconds. An opening is short: people decide right there whether to stay.
+ */
+const PLACE_HOLD: Record<Place, { ideal: number; max: number }> = {
+  opening: { ideal: 2.5, max: 4 },
+  ending: { ideal: 4, max: 10 },
+};
+export const holdFor = (role: Role, style: Style, place?: Place) => (place && PLACE_HOLD[place]) || (style === 'narrated' && NARRATED_HOLD[role]) || HOLD[role];
 /** Narrated: a meme makes way for the next one, but only once it has been seen. */
 export const MIN_SEEN_SECONDS = 0.8;
 
@@ -60,9 +68,6 @@ export const ROLE_KINDS: Record<Role, Kind[]> = {
 };
 /** Under a voice that keeps going, a silent picture fills the screen as well as a clip does. */
 export const kindsFor = (role: Role, style: Style): Kind[] => (style === 'narrated' && role === 'cutaway' ? ['clip', 'image', 'gif'] : ROLE_KINDS[role]);
-
-/** A clip that opens or closes the video has the screen to itself, so it may run longer. */
-export const PLACE_HOLD_MAX = 10;
 
 /** Good enough for a sponsored or brand video. The user answers for files they supply themselves. */
 export function isCleared(rights: string): boolean {

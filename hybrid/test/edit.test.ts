@@ -452,3 +452,45 @@ test('an ending stays at the end when the film gets longer', () => {
   p.video.canvas = { ...canvas, duration: 31 };
   assert.equal(compile(p).items[0]!.at, 31);
 });
+
+test('a clip that touches the opening or the ending is not taken for an overlap', () => {
+  for (const fps of [24, 25, 29.97, 30, 60]) {
+    for (let k = 0; k < 60; k++) {
+      const duration = 20 + k * 0.0137;
+      const p = plan([
+        beat({ id: 'o', place: 'opening', asset: asset({ id: 'a', duration: 1.337 + k * 0.011 }) }),
+        beat({ id: 'first', at: 0, mode: 'over', asset: asset({ id: 'b', hasAudio: false }) }),
+        beat({ id: 'last', at: 18.5 + k * 0.007, mode: 'over', asset: asset({ id: 'c', hasAudio: false }) }),
+        beat({ id: 'e', place: 'ending', asset: asset({ id: 'd', duration: 3.211 }) }),
+      ]);
+      p.video.canvas = { ...canvas, fps, duration };
+      assert.deepEqual(compile(p).issues.filter((i) => i.level === 'error'), [], `${fps} fps, ${duration} s`);
+    }
+  }
+});
+
+test('nothing hangs over into the ending', () => {
+  const late = [
+    beat({ id: 's', role: 'sound', at: 19, asset: asset({ id: 'b', duration: 3 }) }),
+    beat({ id: 'v', role: 'overlay', at: 18.8, asset: asset({ id: 'c', duration: 3, hasAudio: false }) }),
+    beat({ id: 'q', role: 'zoom', at: 19.2, hold: 1.5 }),
+  ];
+  const end = beat({ id: 'e', place: 'ending', asset: asset({ id: 'd' }) });
+  const t = compile(plan([...late, end]));
+  assert.deepEqual(t.issues, []);
+  for (const i of t.items.filter((x) => x.beat !== 'e')) near(i.at + i.hold, 20);
+  assert.deepEqual([t.items.at(-1)!.beat, t.items.at(-1)!.at], ['e', 20]);
+  // Too little of it is left to be seen: say so.
+  const tight = compile(plan([beat({ id: 'v', role: 'overlay', at: 19.7, asset: asset({ id: 'c', duration: 3 }) }), end]));
+  assert.match(tight.issues.map((i) => i.message).join(' '), /Only 0\.3s of it plays before the ending/);
+  // Without an ending the old warning stays.
+  assert.match(compile(plan(late)).issues.map((i) => i.message).join(' '), /will be cut off/);
+});
+
+test('an opening is short, an ending may take its time', () => {
+  const messages = (place: 'opening' | 'ending', duration: number) => compile(plan([beat({ id: 'a', place, asset: asset({ duration }) })])).issues.map((i) => i.message).join(' ');
+  assert.equal(messages('opening', 4), '');
+  assert.match(messages('opening', 6), /people leave an opening after about 4s/);
+  assert.equal(messages('ending', 10), '');
+  assert.match(messages('ending', 12), /an ending drags after about 10s/);
+});

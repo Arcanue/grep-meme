@@ -62,7 +62,7 @@ Then give each beat the lightest role that works:
 
 Vary them. A `zoom` and a `sound` on the same word count as one moment, and that is the cheapest strong joke there is. Never two cutaways in a row. (In style narrated, overlays carry most of it and two cutaways in a row are fine.)
 
-The first and the last clip can be memes too. Give a cutaway `place: "opening"` or `place: "ending"` instead of a line. It plays in full, with its sound, and doesn't count towards the number of memes.
+The first and the last clip can be memes too. Give a cutaway `place: "opening"` or `place: "ending"` instead of a line. The film waits while it plays with its sound, and it doesn't count towards the number of memes. Up to 4 seconds in front and 10 at the end it plays in full; a longer clip is cut to its best part.
 
 - **Opening:** only when it sets up what the video is about, or asks the question the video answers. People decide in the first seconds whether to stay, so keep it to one to three seconds. A random funny clip in front delays the video.
 - **Ending:** the best reaction to the whole story, and the strongest clip you have. Nothing comes after it.
@@ -80,7 +80,7 @@ Choose by how well the clip answers the moment. The score is a hint, and a `pack
 
 ### 4. Pick and look: `pick_memes {dir, picks}`
 
-Everything is downloaded, cut to its strongest moment and fitted to the video. **Look at the frames.** Index entries and searches describe a meme; the video behind them can be a parody, another scene or a talking head explaining it. For each clip ask:
+Everything is downloaded, cut to its strongest moment (a short opening or ending stays whole) and fitted to the video. **Look at the frames.** Index entries and searches describe a meme; the video behind them can be a parody, another scene or a talking head explaining it. For each clip ask:
 
 - Is this the moment you meant, starting where it should?
 - Is it free of watermarks, channel logos and captions that fight with the video?
@@ -98,7 +98,7 @@ Then `confirm` or `reject` with a reason. Rejections are remembered and replaced
 
 Look at the review picture. Each row is a beat: just before, its first frame, its last frame, just after. If the picture underneath changes in between, look at both. The reaction should not be on screen before the line it reacts to has finished, and nothing should cover a face or a caption. If you rendered the film elsewhere, pass that file as `review_file` and check it the same way.
 
-Move a beat with `offset` in `pick_memes`, or send it to `cast_memes` with another anchor and the same moment and queries; it keeps its clip. Then place again. Generated files are overwritten, so never edit them by hand.
+Move a beat with `offset` in `pick_memes`, or send it to `cast_memes` with another anchor and the same moment and queries; it keeps its clip. The opening and the ending take no `offset`. Then place again. Generated files are overwritten, so never edit them by hand.
 
 ### 7. Show the draft and ask
 

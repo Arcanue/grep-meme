@@ -412,7 +412,7 @@ function registerEditTools(server: McpServer): void {
             z.object({
               id: z.string().optional().describe('Short name such as "friday-boom". Reuse it to replace that beat.'),
               role: z.enum(ROLES).describe('cutaway: a clip fills the screen. overlay: a sticker, GIF or cut-out picture on top. sound: a sound effect only. zoom: punch in on the video itself; needs no clip and no rights.'),
-              place: z.enum(PLACES).optional().describe('Cutaways only: the clip that starts the video ("opening") or closes it ("ending"). It plays in full with its sound, while the film waits, in every style. One of each, on top of the usual number of memes. Needs no line.'),
+              place: z.enum(PLACES).optional().describe('Cutaways only: the clip that starts the video ("opening") or closes it ("ending"). The film waits while it plays with its sound, in every style: in full up to 4 s in front and 10 s at the end, a longer clip only its best part. One of each, on top of the usual number of memes. Needs no line.'),
               after_line: z.number().int().positive().optional().describe('React after this line. The usual choice for cutaways and overlays.'),
               on_line: z.number().int().positive().optional().describe('Land on the start of this line.'),
               on_word: z.string().optional().describe('With on_line: land on this word. Best for zooms and hits.'),
