@@ -53,6 +53,14 @@ async function emptyLibraryHint() {
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: 'grep-meme-packs', version: VERSION }, { instructions: INSTRUCTIONS });
+  // Every tool sees the full blocklist (remote + configured, cached), not just the bundled one: it used
+  // to load only in a background timer after start, so the first calls could serve taken-down items.
+  const register = server.registerTool.bind(server) as (...args: unknown[]) => unknown;
+  (server as { registerTool: unknown }).registerTool = (name: string, config: unknown, handler: (...a: unknown[]) => unknown) =>
+    register(name, config, async (...a: unknown[]) => {
+      await refreshBlocklist().catch((e: Error) => log(`blocklist refresh failed: ${e.message}`));
+      return handler(...a);
+    });
 
   const filters = {
     kinds: z.array(z.enum(KINDS)).optional().describe('clip (video+audio), gif, sticker (transparent), sfx (sound), image (template).'),
@@ -235,9 +243,9 @@ export function createServer(): McpServer {
         auto_crop: z.boolean().optional().describe('Remove letterbox/black bars.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed).'),
-        width: z.number().int().optional(),
-        height: z.number().int().optional(),
-        fps: z.number().optional(),
+        width: z.number().int().positive().max(8192).optional(),
+        height: z.number().int().positive().max(8192).optional(),
+        fps: z.number().positive().max(240).optional(),
         speed: z.number().min(0.25).max(4).optional(),
         loudnorm: z.boolean().optional().describe('Normalise to -16 LUFS so the meme sits well in a mix.'),
         volume_db: z.number().min(-40).max(20).optional().describe('Gain in dB, e.g. -6. Applied before loudnorm, which mostly cancels it, so use one or the other.'),

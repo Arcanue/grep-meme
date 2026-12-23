@@ -9,9 +9,9 @@ export interface RunResult {
   stderr: string;
 }
 
-export function run(cmd: string, args: string[], opts: { timeoutMs?: number; input?: Buffer } = {}): Promise<RunResult> {
+export function run(cmd: string, args: string[], opts: { timeoutMs?: number; input?: Buffer; env?: NodeJS.ProcessEnv } = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}) });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let timer: NodeJS.Timeout | undefined;
@@ -42,13 +42,21 @@ export function runBuffer(cmd: string, args: string[], timeoutMs = 60_000): Prom
     const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
     child.stdout.on('data', (d) => out.push(d));
     child.stderr.on('data', (d) => err.push(d));
-    child.on('error', reject);
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(Buffer.concat(out));
+      if (timedOut) reject(new Error(`${cmd} timed out after ${timeoutMs}ms`));
+      else if (code === 0) resolve(Buffer.concat(out));
       else reject(new Error(`${cmd} exited ${code}: ${Buffer.concat(err).toString().slice(-500)}`));
     });
   });
@@ -80,7 +88,7 @@ export const FFMPEG_HINT =
     ? 'Install it with: brew install ffmpeg'
     : process.platform === 'win32'
       ? 'Install it with: winget install Gyan.FFmpeg'
-      : 'Install it with your package manager, e.g.: sudo apt install ffmpeg';
+      : 'Install it with your package manager: sudo apt install ffmpeg (Debian/Ubuntu), sudo pacman -S ffmpeg (Arch), sudo dnf install ffmpeg (Fedora, RPM Fusion)';
 
 export function requireFfmpeg(): { ffmpeg: string; ffprobe: string } {
   const { ffmpeg, ffprobe } = findFfmpeg();

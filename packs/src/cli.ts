@@ -52,7 +52,13 @@ Env: GREP_MEME_HOME, GREP_MEME_PACKS_DIR, GREP_MEME_PACKS_REGISTRY, GREP_MEME_PA
 Docs: https://github.com/cyvenus/grep-meme/tree/main/packs`;
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
-const numOpt = (v?: string | boolean) => (typeof v === 'string' && v !== '' ? Number(v) : undefined);
+const numOpt = (v?: string | boolean): number | undefined => {
+  if (typeof v !== 'string' || v === '') return undefined;
+  const n = Number(v);
+  // "--start abc" used to pass NaN straight to ffmpeg ("Error parsing options"), "--limit abc" gave no results.
+  if (!Number.isFinite(n)) throw new Error(`Expected a number, got "${v}"`);
+  return n;
+};
 const print = (v: unknown) => console.log(JSON.stringify(v, null, 2));
 const progress = (m: string) => console.error(m);
 
@@ -93,6 +99,11 @@ async function main(): Promise<void> {
     safe: !o.unsafe && settings.safe,
   });
 
+  // Takedowns (remote + configured blocklists) must apply before anything reads the catalog.
+  if (['search', 'trending', 'similar', 'get', 'fetch', 'prep', 'prepare', 'preview'].includes(cmd)) {
+    const { refreshBlocklist } = await import('./pack/remote.ts');
+    await refreshBlocklist();
+  }
   switch (cmd) {
     case 'mcp':
     case 'serve': {

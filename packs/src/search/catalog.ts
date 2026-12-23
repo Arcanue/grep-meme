@@ -161,14 +161,21 @@ export class Catalog {
   async search(query: string, f: SearchFilters, mode: 'hybrid' | 'keyword' | 'semantic' = 'hybrid'): Promise<{ results: MemeResult[]; semantic: boolean }> {
     const K = 60;
     const fused = new Map<string, number>();
+    // Filters are applied before taking the top 80: filtering afterwards returned nothing when 80
+    // matching items of another kind outranked the wanted ones (e.g. 100 "shocked" clips vs 5 sfx).
+    const ok = (id: string) => {
+      const e = this.entries.get(id);
+      return !!e && this.matches(e, f);
+    };
     if (mode !== 'semantic') {
-      this.mini.search(query).slice(0, 80).forEach((r, rank) => {
+      this.mini.search(query, { filter: (r) => ok(String(r.id)) }).slice(0, 80).forEach((r, rank) => {
         fused.set(String(r.id), (fused.get(String(r.id)) ?? 0) + 1 / (K + rank));
       });
     }
     let semanticUsed = false;
     if (mode !== 'keyword') {
-      const sem = await this.semantic.search(query, 80, 0.2);
+      const all = await this.semantic.search(query, this.entries.size, 0.2);
+      const sem = all?.filter((r) => ok(r.id)).slice(0, 80);
       if (sem) {
         semanticUsed = true;
         sem.forEach((r, rank) => {

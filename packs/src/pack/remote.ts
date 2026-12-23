@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ensureDir, paths, settings } from '../config.ts';
-import { compareVersions, getJson, hash, isUrl, log } from '../util.ts';
+import { compareVersions, getJson, hash, isUrl, log, writeFileAtomic } from '../util.ts';
 import {
   BlocklistSchema,
   RegistrySchema,
@@ -31,7 +31,7 @@ async function cachedJson(src: string, force = false): Promise<{ data: unknown; 
   if (!settings.offline) {
     try {
       const data = await getJson(src, 10_000);
-      writeFileSync(cacheFile, JSON.stringify(data));
+      writeFileAtomic(cacheFile, JSON.stringify(data));
       return { data, from: 'network' };
     } catch (e) {
       log(`could not fetch ${src}: ${(e as Error).message}`);

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { copyFile, link, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
@@ -36,18 +36,71 @@ const PACK = 'pack.json';
 let cache: Map<string, InstalledPack> | undefined;
 let generation = 0;
 
-/** Bumped on every install/remove so search indexes know to rebuild. */
+let signature = '';
+let checkedAt = 0;
+
+/**
+ * What the library looks like on disk: pack folders plus the mtimes of their pack.json/.install.json.
+ * Another process (the CLI, a second Claude session) may install or remove packs while the MCP server
+ * runs; comparing this cheaply keeps the server's view in step instead of serving a stale catalog.
+ */
+function diskSignature(): string {
+  if (!existsSync(paths.library)) return '';
+  const parts: string[] = [];
+  for (const name of readdirSync(paths.library).sort()) {
+    if (name.startsWith('.')) continue;
+    for (const f of [PACK, META]) {
+      try {
+        parts.push(`${name}/${f}@${statSync(join(paths.library, name, f)).mtimeMs}`);
+      } catch {}
+    }
+  }
+  return parts.join('|');
+}
+
+/** Drop the cached view when the library changed on disk (checked at most once a second). */
+function revalidate(): void {
+  const now = Date.now();
+  if (now - checkedAt < 1000) return;
+  checkedAt = now;
+  const sig = diskSignature();
+  if (sig !== signature) {
+    if (cache) invalidate();
+    signature = sig;
+  }
+}
+
+/** Bumped on every install/remove (here or in another process) so search indexes know to rebuild. */
 export function libraryGeneration(): number {
+  revalidate();
   return generation;
 }
 
 function invalidate(): void {
   cache = undefined;
+  checkedAt = 0;
   generation++;
 }
 
+let swept = false;
+/** Remove staging dirs left by installs that crashed or were killed (older than an hour). */
+function sweepStaleTemp(): void {
+  if (swept || !existsSync(paths.library)) return;
+  swept = true;
+  for (const name of readdirSync(paths.library)) {
+    if (!name.startsWith('.tmp-') && !name.startsWith('.lock-')) continue;
+    const dir = join(paths.library, name);
+    try {
+      if (Date.now() - statSync(dir).mtimeMs > 3600_000) rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
 export function listInstalled(): InstalledPack[] {
+  revalidate();
+  sweepStaleTemp();
   if (cache) return [...cache.values()];
+  signature = diskSignature();
   const out = new Map<string, InstalledPack>();
   if (existsSync(paths.library)) {
     for (const name of readdirSync(paths.library).sort()) {
@@ -210,6 +263,36 @@ async function linkOrCopy(from: string, to: string): Promise<void> {
   }
 }
 
+/**
+ * Serialise the swap step of installs/removes of one pack, across processes too (an exclusive mkdir).
+ * A lock older than 10 minutes is treated as left over from a crash.
+ */
+async function withPackLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const lock = join(paths.library, `.lock-${name}`);
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    try {
+      await mkdir(lock);
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 600_000) {
+          await rm(lock, { recursive: true, force: true });
+          continue;
+        }
+      } catch {}
+      if (Date.now() > deadline) throw new Error(`Another install/remove of "${name}" is in progress (lock ${lock}).`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  try {
+    return await fn();
+  } finally {
+    await rm(lock, { recursive: true, force: true });
+  }
+}
+
 export async function installPack(spec: string, opts: InstallOptions = {}): Promise<InstallResult> {
   const progress = opts.onProgress ?? ((m: string) => log(m));
   await refreshBlocklist();
@@ -242,6 +325,25 @@ export async function installPack(spec: string, opts: InstallOptions = {}): Prom
     const prev = getInstalled(pack.name);
     if (prev && prev.pack.version === pack.version && !opts.force && prev.meta.pack_sha256 === sha256(packBytes)) {
       const wantFull = !opts.lazy && !opts.items;
+      if (opts.items?.length && prev.meta.mode === 'lazy') {
+        // Same version already installed lazily: just fetch the requested items' media.
+        let files = 0;
+        let bytes = 0;
+        const blocked: string[] = [];
+        for (const id of opts.items) {
+          const it = prev.pack.items.find((i) => i.id === id);
+          if (!it) throw new Error(`Pack ${prev.name} has no item "${id}"`);
+          if (blocklist().item(prev.name, it.id, itemFiles(it))) {
+            blocked.push(id);
+            continue;
+          }
+          const missing = it.files.filter((f) => !existsSync(filePath(prev, f.path)));
+          await ensureItemFiles(prev, it);
+          files += missing.length;
+          bytes += missing.reduce((n, f) => n + f.bytes, 0);
+        }
+        return summary(prev, 'unchanged', { files, reused: 0, bytes, blocked }, describeSource(usedSource), prev.pack.version);
+      }
       if (!wantFull || prev.meta.mode === 'full') {
         return summary(prev, 'unchanged', { files: 0, reused: 0, bytes: 0, blocked: [] }, describeSource(usedSource), prev.pack.version);
       }
@@ -317,11 +419,18 @@ export async function installPack(spec: string, opts: InstallOptions = {}): Prom
     await writeFile(join(stage, META), JSON.stringify(meta, null, 2));
 
     const dest = join(paths.library, pack.name);
-    if (existsSync(dest)) {
+    await withPackLock(pack.name, async () => {
       const trash = join(tmpRoot, 'old');
-      await rename(dest, trash);
-    }
-    await rename(stage, dest);
+      const hadOld = existsSync(dest);
+      if (hadOld) await rename(dest, trash);
+      try {
+        await rename(stage, dest);
+      } catch (e) {
+        // Put the previous version back rather than letting the finally below delete it.
+        if (hadOld) await rename(trash, dest).catch(() => {});
+        throw e;
+      }
+    });
     invalidate();
     const installed = getInstalled(pack.name)!;
     return summary(installed, prev ? 'updated' : 'installed', { files, reused, bytes, blocked }, describeSource(usedSource), prev?.pack.version);
@@ -354,7 +463,7 @@ export async function removePack(name: string): Promise<{ removed: string; dir: 
   if (!p) throw new Error(`Pack "${name}" is not installed. Installed: ${listInstalled().map((x) => x.name).join(', ') || '(none)'}`);
   // Guard against ever deleting outside the library.
   if (resolve(dirname(p.dir)) !== resolve(paths.library)) throw new Error(`Refusing to delete ${p.dir}: outside ${paths.library}`);
-  await rm(p.dir, { recursive: true, force: true });
+  await withPackLock(p.name, () => rm(p.dir, { recursive: true, force: true }));
   invalidate();
   return { removed: name, dir: p.dir };
 }
@@ -405,6 +514,8 @@ function sourcesFor(p: InstalledPack): PackSource[] {
 
 /** Make sure an item's files are on disk (lazy installs), verifying hashes. Returns their paths. */
 export async function ensureItemFiles(p: InstalledPack, item: PackItem, which?: (f: PackFile) => boolean): Promise<string[]> {
+  // Takedowns from the remote/configured blocklists apply to lazy fetches too, not only the bundled list.
+  await refreshBlocklist();
   const b = blocklist().item(p.name, item.id, itemFiles(item));
   if (b) throw new Error(`${p.name}/${item.id} is blocklisted (${b.reason}${b.ref ? `, ${b.ref}` : ''}) and can't be used.`);
   const files = item.files.filter(which ?? (() => true));
@@ -412,6 +523,8 @@ export async function ensureItemFiles(p: InstalledPack, item: PackItem, which?: 
   for (const f of files) {
     const dest = filePath(p, f.path);
     if (!existsSync(dest)) {
+      // Removed by another process since we read the library: don't recreate an orphan folder.
+      if (!existsSync(join(p.dir, PACK))) throw new Error(`Pack "${p.name}" is no longer installed.`);
       const srcs = sourcesFor(p);
       if (!srcs.length) throw new Error(`${p.name}/${item.id}: ${f.path} is missing and the pack has no per-file source to fetch it from. Reinstall the pack.`);
       log(`fetching ${p.name}/${f.path}`);

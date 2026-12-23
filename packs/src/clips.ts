@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
-import { basename, extname, join, relative, resolve, sep } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { ensureItemFiles, filePath } from './pack/library.ts';
 import type { PackFile } from './pack/schema.ts';
 import { ALL_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat, type PrepOptions } from './media/prep.ts';
@@ -176,9 +176,28 @@ function snippets(path: string, kind: string, fmt: string, audio: boolean): { re
           ? `<Sequence from={AT} durationInFrames={DUR}><Gif src={staticFile('${rel}')} /></Sequence> // @remotion/gif`
           : `<Sequence from={AT} durationInFrames={DUR}><OffthreadVideo src={staticFile('${rel}')}${fmt === 'webm' ? ' transparent' : ''}${audio ? '' : ' muted'} /></Sequence>`;
   }
-  const src = relative(process.cwd(), path).split(sep).join('/') || basename(path);
-  out.hyperframes = isAudio ? `<audio src="${src}" data-start="AT"></audio>` : isStill ? `<img src="${src}" data-start="AT" data-duration="DUR">` : `<video src="${src}" data-start="AT" data-duration="DUR"${audio ? '' : ' muted'} playsinline${kind === 'sticker' ? ' style="position:absolute"' : ''}></video>`;
+  out.hyperframes = hyperframesSnippet(hyperframesSrc(path), kind, fmt, audio, isAudio, isStill);
   return out;
+}
+
+/**
+ * The src for an HTML/HyperFrames page. The MCP server's cwd is wherever the client started it (often
+ * not the project), so a cwd-relative path came out as "../../../../tmp/…". Prefer the project root
+ * (the folder holding public/), then cwd when the file is inside it, else the absolute path.
+ * Exported for tests.
+ */
+export function hyperframesSrc(path: string, cwd = process.cwd()): string {
+  const abs = resolve(path);
+  const parts = abs.split(sep);
+  const pub = parts.lastIndexOf('public');
+  if (pub > 0) return parts.slice(pub).join('/');
+  const rel = relative(cwd, abs);
+  if (rel && !rel.startsWith('..') && !isAbsolute(rel)) return rel.split(sep).join('/');
+  return abs.split(sep).join('/');
+}
+
+function hyperframesSnippet(src: string, kind: string, fmt: string, audio: boolean, isAudio: boolean, isStill: boolean): string {
+  return isAudio ? `<audio src="${src}" data-start="AT"></audio>` : isStill ? `<img src="${src}" data-start="AT" data-duration="DUR">` : `<video src="${src}" data-start="AT" data-duration="DUR"${audio ? '' : ' muted'} playsinline${kind === 'sticker' ? ' style="position:absolute"' : ''}></video>`;
 }
 
 export async function prepareClip(o: Omit<PrepOptions, 'input'> & { id?: string; input?: string }) {

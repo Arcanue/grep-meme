@@ -356,13 +356,17 @@ describe('repository consistency', () => {
     assert.equal(entry.items, pj.items.length);
   });
 
-  test('plugin manifest and .mcp.json pin the package version', () => {
+  // They move to a new version only after it is on npm, so they may be behind the package but never ahead of it.
+  test('the plugin and .mcp.json name an exact version that is not newer than the package', async () => {
+    const { compareVersions } = await import('../src/util.ts');
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const plugin = JSON.parse(readFileSync(join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
     const mcp = JSON.parse(readFileSync(join(ROOT, '.mcp.json'), 'utf8'));
     assert.equal(plugin.name, 'grep-meme-packs');
-    assert.equal(plugin.version, pkg.version);
-    assert.ok(mcp.mcpServers['grep-meme-packs'].args.includes(`grep-meme-packs@${pkg.version}`));
+    const pin = mcp.mcpServers['grep-meme-packs'].args.map((a: string) => /^grep-meme-packs@(\d+\.\d+\.\d+)$/.exec(a)?.[1]).find(Boolean);
+    assert.ok(pin, '.mcp.json names an exact version');
+    assert.ok(compareVersions(pin, plugin.version) <= 0, `.mcp.json starts ${pin}, but the plugin is ${plugin.version}`);
+    assert.ok(compareVersions(plugin.version, pkg.version) <= 0, `the plugin is ${plugin.version}, but the package is ${pkg.version}`);
   });
 });
 
@@ -374,5 +378,92 @@ describe('local-only packs', () => {
     assert.equal(isLocalOnly({ name: 'starter', license: 'CC0-1.0' }), false);
     const pj = JSON.parse(readFileSync(join(STARTER, 'pack.json'), 'utf8'));
     assert.throws(() => registryEntry({ ...pj, name: 'clips-local' }, 'a'.repeat(64), 1, [{ type: 'http', base: 'https://x/' }]), /local-only/);
+  });
+});
+
+describe('snippets', () => {
+  test('hyperframes src is project-relative, never a ../../ path from the server cwd', async () => {
+    const { hyperframesSrc } = await import('../src/clips.ts');
+    assert.equal(hyperframesSrc('/home/u/proj/public/memes/a.mp4', '/somewhere/else'), 'public/memes/a.mp4');
+    assert.equal(hyperframesSrc('/home/u/proj/assets/a.mp4', '/home/u/proj'), 'assets/a.mp4');
+    assert.equal(hyperframesSrc('/tmp/out/a.mp4', '/home/u/proj'), '/tmp/out/a.mp4');
+  });
+});
+
+describe('robustness (review fixes)', () => {
+  test('mapLimit stops on the first error and waits for running jobs before throwing', async () => {
+    const { mapLimit } = await import('../src/util.ts');
+    let running = 0;
+    let started = 0;
+    await assert.rejects(
+      mapLimit([1, 2, 3, 4, 5, 6, 7, 8], 2, async (n) => {
+        started++;
+        running++;
+        await new Promise((r) => setTimeout(r, n === 1 ? 5 : 30));
+        running--;
+        if (n === 1) throw new Error('boom');
+        return n;
+      }),
+      /boom/,
+    );
+    assert.equal(running, 0, 'no job still running when mapLimit rejects');
+    assert.ok(started <= 3, `stopped handing out jobs (started ${started})`);
+  });
+
+  test('compareVersions: pre-releases sort before the release, build metadata ignored', async () => {
+    const { compareVersions } = await import('../src/util.ts');
+    assert.equal(compareVersions('1.0.0', '1.0.0-beta'), 1);
+    assert.equal(compareVersions('1.0.0-beta', '1.0.0'), -1);
+    assert.equal(compareVersions('1.0.0+build5', '1.0.0'), 0);
+    assert.equal(compareVersions('1.10.0', '1.9.3'), 1);
+    assert.equal(compareVersions('1.0.0-alpha', '1.0.0-beta'), -1);
+    assert.equal(compareVersions('1.0.0-rc.2', '1.0.0-rc.10'), -1);
+  });
+
+  test('a failed install reports the real error and leaves no staging dir behind', async () => {
+    const bad = join(TMP, 'bad-starter');
+    cpSync(STARTER, bad, { recursive: true });
+    // Its own name, so nothing can be reused from the installed starter: the bad file must be read.
+    const pj = JSON.parse(readFileSync(join(bad, 'pack.json'), 'utf8'));
+    writeFileSync(join(bad, 'pack.json'), JSON.stringify({ ...pj, name: 'badstarter' }));
+    const f = join(bad, 'media', 'clips', 'arre-bhai-dhol.mp4');
+    writeFileSync(f, Buffer.concat([readFileSync(f), Buffer.from('x')]));
+    const libDir = join(process.env.GREP_MEME_HOME!, 'packs');
+    for (let i = 0; i < 3; i++) await assert.rejects(lib.installPack(bad, { force: true, onProgress: () => {} }), /sha256 mismatch|Could not fetch/);
+    assert.deepEqual(readdirSync(libDir).filter((n) => n.startsWith('.tmp-')), []);
+  });
+
+  test('installs and removals by another process are picked up (no stale catalog)', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const dir = join(TMP, 'xproc');
+    cpSync(join(TMP, 'mypack'), dir, { recursive: true });
+    writeFileSync(join(dir, 'pack.yaml'), 'name: xproc\nversion: 0.1.0\nlicense: CC0-1.0\n');
+    await builder.buildPack({ dir, onProgress: () => {} });
+    cat.getCatalog(); // warm the in-process view first
+    const cli = (...args: string[]) => execFileSync(process.execPath, [join(ROOT, 'src', 'cli.ts'), ...args], { env: process.env, stdio: 'pipe' });
+    cli('install', dir);
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.ok(lib.listInstalled().some((p) => p.name === 'xproc'), 'sees the CLI install');
+    assert.ok(cat.getCatalog().get('pack:xproc/ding'), 'catalog rebuilt');
+    cli('remove', 'xproc');
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.ok(!lib.listInstalled().some((p) => p.name === 'xproc'), 'sees the CLI remove');
+    assert.equal(cat.getCatalog().get('pack:xproc/ding'), undefined);
+  });
+
+  test('install --items on an unchanged lazy install fetches just those items', async () => {
+    const dir = join(TMP, 'lazyitems');
+    cpSync(join(TMP, 'mypack'), dir, { recursive: true });
+    writeFileSync(join(dir, 'pack.yaml'), 'name: lazyitems\nversion: 0.1.0\nlicense: CC0-1.0\n');
+    await builder.buildPack({ dir, onProgress: () => {} });
+    await lib.installPack(dir, { lazy: true, onProgress: () => {} });
+    const p = lib.getInstalled('lazyitems')!;
+    const ding = p.pack.items.find((i) => i.id === 'ding')!;
+    assert.equal(existsSync(lib.filePath(p, ding.files[0]!.path)), false);
+    const r = await lib.installPack(dir, { items: ['ding'], onProgress: () => {} });
+    assert.equal(r.status, 'unchanged');
+    assert.equal(r.downloaded_files, 1);
+    assert.ok(existsSync(lib.filePath(p, ding.files[0]!.path)));
+    await lib.removePack('lazyitems');
   });
 });

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { settings } from '../config.ts';
 import { download, http, log, redact, sha256File } from '../util.ts';
@@ -98,7 +98,17 @@ export async function fetchFile(sources: PackSource[], rel: string, dest: string
         const got = await sha256File(loc.path);
         if (got !== sha) throw new Error(`sha256 mismatch (${got.slice(0, 12)}…)`);
         await mkdir(dirname(dest), { recursive: true });
-        await copyFile(loc.path, dest);
+        // Copy to a temp name, re-check, then rename: an interrupted copy must never leave a truncated
+        // file at `dest`, which existsSync-based "already downloaded" checks would trust forever.
+        const tmp = `${dest}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.part`;
+        try {
+          await copyFile(loc.path, tmp);
+          if ((await sha256File(tmp)) !== sha) throw new Error('sha256 mismatch after copy');
+          await rename(tmp, dest);
+        } catch (e) {
+          await rm(tmp, { force: true });
+          throw e;
+        }
       } else {
         await download(loc.url, dest, { sha256: sha });
       }
