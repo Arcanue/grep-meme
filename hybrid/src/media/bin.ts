@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { chmodSync, existsSync } from 'node:fs';
+import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { join, delimiter } from 'node:path';
 import { ensureDir, paths, settings } from '../config.ts';
 import { download, log } from '../util.ts';
@@ -10,9 +10,9 @@ export interface RunResult {
   stderr: string;
 }
 
-export function run(cmd: string, args: string[], opts: { timeoutMs?: number; input?: Buffer } = {}): Promise<RunResult> {
+export function run(cmd: string, args: string[], opts: { timeoutMs?: number; input?: Buffer; env?: NodeJS.ProcessEnv } = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], ...(opts.env ? { env: { ...process.env, ...opts.env } } : {}) });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let timer: NodeJS.Timeout | undefined;
@@ -43,19 +43,27 @@ export function runBuffer(cmd: string, args: string[], timeoutMs = 60_000): Prom
     const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
-    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
     child.stdout.on('data', (d) => out.push(d));
     child.stderr.on('data', (d) => err.push(d));
-    child.on('error', reject);
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve(Buffer.concat(out));
+      if (timedOut) reject(new Error(`${cmd} timed out after ${timeoutMs}ms`));
+      else if (code === 0) resolve(Buffer.concat(out));
       else reject(new Error(`${cmd} exited ${code}: ${Buffer.concat(err).toString().slice(-500)}`));
     });
   });
 }
 
-function which(name: string): string | undefined {
+export function which(name: string): string | undefined {
   const exts = process.platform === 'win32' ? ['.exe', '.cmd', ''] : [''];
   const dirs = (process.env.PATH ?? '').split(delimiter);
   // Common install locations that GUI-launched agents may not have on PATH.
@@ -81,7 +89,7 @@ export const FFMPEG_HINT =
     ? 'Install it with: brew install ffmpeg'
     : process.platform === 'win32'
       ? 'Install it with: winget install Gyan.FFmpeg'
-      : 'Install it with your package manager, e.g.: sudo apt install ffmpeg';
+      : 'Install it with your package manager: sudo apt install ffmpeg (Debian/Ubuntu), sudo pacman -S ffmpeg (Arch), sudo dnf install ffmpeg (Fedora, RPM Fusion)';
 
 export function requireFfmpeg(): { ffmpeg: string; ffprobe: string } {
   const { ffmpeg, ffprobe } = findFfmpeg();
@@ -89,17 +97,47 @@ export function requireFfmpeg(): { ffmpeg: string; ffprobe: string } {
   return { ffmpeg, ffprobe };
 }
 
+/** True on musl-based Linux (Alpine…), where the glibc yt-dlp build cannot start. */
+function isMusl(): boolean {
+  if (process.platform !== 'linux') return false;
+  try {
+    const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
+    return !header?.glibcVersionRuntime;
+  } catch {
+    return false;
+  }
+}
+
 function ytdlpAsset(): string {
   if (process.platform === 'darwin') return 'yt-dlp_macos';
   if (process.platform === 'win32') return 'yt-dlp.exe';
-  return process.arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux';
+  const arm = process.arch === 'arm64';
+  if (isMusl()) return arm ? 'yt-dlp_musllinux_aarch64' : 'yt-dlp_musllinux';
+  return arm ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux';
+}
+
+const YTDLP_HINT =
+  process.platform === 'darwin'
+    ? 'brew install yt-dlp'
+    : process.platform === 'win32'
+      ? 'winget install yt-dlp.yt-dlp'
+      : 'sudo pacman -S yt-dlp (Arch), sudo apt install yt-dlp (Debian/Ubuntu, may be old), or pipx install yt-dlp';
+
+/**
+ * The standalone Linux/macOS yt-dlp builds are PyInstaller one-file executables: each run unpacks
+ * itself into $TMPDIR and executes from there, which fails when /tmp is mounted noexec. Our own
+ * downloaded copy therefore gets a private temp dir inside GREP_MEME_HOME.
+ */
+function ytdlpEnv(bin: string): NodeJS.ProcessEnv | undefined {
+  if (process.platform === 'win32' || !bin.startsWith(paths.bin)) return undefined;
+  return { TMPDIR: ensureDir(join(paths.home, 'tmp')) };
 }
 
 let ytdlpPromise: Promise<string> | undefined;
 
 /**
  * Locate yt-dlp: GREP_MEME_YTDLP → PATH → ~/.grep-meme/bin → auto-download the official standalone
- * binary from GitHub releases (one-time, ~35 MB).
+ * binary from GitHub releases (one-time, ~35 MB). A downloaded binary is smoke-tested before use.
  */
 export function findYtdlp(autoInstall = true): Promise<string> {
   ytdlpPromise ??= (async () => {
@@ -114,12 +152,15 @@ export function findYtdlp(autoInstall = true): Promise<string> {
     log(`yt-dlp not found; downloading ${url} → ${local}`);
     await download(url, local, 300_000);
     if (process.platform !== 'win32') chmodSync(local, 0o755);
+    const check = await run(local, ['--version'], { timeoutMs: 60_000, env: ytdlpEnv(local) }).catch((e: Error) => ({ code: -1, stdout: '', stderr: e.message }));
+    if (check.code !== 0) {
+      rmSync(local, { force: true });
+      throw new Error(`the downloaded ${ytdlpAsset()} would not run (${(check.stderr || `exit ${check.code}`).trim().split('\n').at(-1)})`);
+    }
     return local;
   })().catch((e) => {
     ytdlpPromise = undefined;
-    throw new Error(
-      `yt-dlp unavailable (${(e as Error).message}). Install it (brew install yt-dlp / pipx install yt-dlp) or set GREP_MEME_YTDLP.`,
-    );
+    throw new Error(`yt-dlp unavailable (${(e as Error).message}). Install it (${YTDLP_HINT}) or set GREP_MEME_YTDLP=/path/to/yt-dlp.`);
   });
   return ytdlpPromise;
 }
@@ -130,4 +171,10 @@ export function ytdlpBaseArgs(): string[] {
   const { ffmpeg } = findFfmpeg();
   if (ffmpeg) args.push('--ffmpeg-location', ffmpeg);
   return args;
+}
+
+/** Run yt-dlp (found or auto-installed) with the base args prepended. */
+export async function runYtdlp(args: string[], timeoutMs: number): Promise<RunResult> {
+  const bin = await findYtdlp();
+  return run(bin, [...ytdlpBaseArgs(), ...args], { timeoutMs, env: ytdlpEnv(bin) });
 }

@@ -8,6 +8,7 @@ import { findFfmpeg, findYtdlp } from './media/bin.ts';
 import { fetchMeme } from './media/fetch.ts';
 import { ALL_FORMATS, prepareMeme } from './media/prep.ts';
 import { previewLocal, previewMeme } from './media/preview.ts';
+import { getIndex } from './index/load.ts';
 import { getLocalSearch } from './search/local.ts';
 import { castBeats, describeCast } from './edit/cast.ts';
 import { describePlacement, placeMemes } from './edit/deliver.ts';
@@ -183,7 +184,7 @@ export function createServer(): McpServer {
         end: z.number().positive().optional().describe('Trim end in seconds.'),
         dest_dir: z.string().optional().describe('Absolute path or path relative to the server cwd to copy the file into.'),
         filename: z.string().optional().describe('Filename for the copy (extension added if missing).'),
-        max_height: z.number().int().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
+        max_height: z.number().int().positive().optional().describe('Max video height for yt-dlp downloads (default 1080).'),
         audio: z.boolean().optional().describe('Also save an mp3 of the audio next to a video result (default true).'),
       },
       annotations: { openWorldHint: true },
@@ -219,9 +220,9 @@ export function createServer(): McpServer {
         label_at: z.enum(['top', 'bottom']).optional().describe('Default bottom.'),
         aspect: z.string().optional().describe('"9:16", "16:9", "1:1", "4:5" or "W:H".'),
         fit: z.enum(['cover', 'contain', 'blur']).optional().describe('cover = fill & crop (default), contain = letterbox (transparent padding when keyed), blur = whole frame over a blurred copy of itself.'),
-        width: z.number().int().optional(),
-        height: z.number().int().optional(),
-        fps: z.number().optional(),
+        width: z.number().int().positive().max(8192).optional(),
+        height: z.number().int().positive().max(8192).optional(),
+        fps: z.number().positive().max(240).optional(),
         speed: z.number().min(0.25).max(4).optional(),
         loudnorm: z.boolean().optional().describe('Normalise to -16 LUFS so the meme sits well in a mix.'),
         volume_db: z.number().min(-40).max(20).optional().describe('Gain in dB, e.g. -6. Applied before loudnorm, which mostly cancels it, so use one or the other.'),
@@ -284,6 +285,8 @@ export function createServer(): McpServer {
         sources: sourceStatus(),
         binaries: { ffmpeg: ff.ffmpeg ?? 'MISSING — needed for fetch/prepare', ffprobe: ff.ffprobe ?? 'MISSING', ytdlp },
         index_entries: getLocalSearch().size,
+        // Entries that failed to load (YAML/schema errors) used to vanish silently.
+        ...(getIndex().issues.length ? { index_problems: getIndex().issues.slice(0, 20) } : {}),
         semantic_search: settings.semantic,
         home: paths.home,
         personal_index: paths.userIndex,

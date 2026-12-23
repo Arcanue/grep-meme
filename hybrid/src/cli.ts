@@ -43,7 +43,13 @@ Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_H
 Docs: https://github.com/cyvenus/grep-meme`;
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
-const numOpt = (v?: string | boolean) => (typeof v === 'string' && v !== '' ? Number(v) : undefined);
+const numOpt = (v?: string | boolean): number | undefined => {
+  if (typeof v !== 'string' || v === '') return undefined;
+  const n = Number(v);
+  // "--start abc" used to pass NaN straight to ffmpeg ("Error parsing options"), "--limit abc" gave no results.
+  if (!Number.isFinite(n)) throw new Error(`Expected a number, got "${v}"`);
+  return n;
+};
 
 async function main(): Promise<void> {
   const [cmd = process.stdin.isTTY ? 'help' : 'mcp', ...rest] = process.argv.slice(2);
@@ -210,6 +216,12 @@ async function main(): Promise<void> {
       console.log(`grep-meme v${VERSION}   home: ${paths.home}\n`);
       for (const st of sourceStatus()) {
         console.log(`${st.enabled ? '\x1b[32m✔\x1b[0m' : '\x1b[2m✘\x1b[0m'} ${st.name.padEnd(11)} ${st.kinds.join(',').padEnd(26)} ${st.enabled ? '' : `\x1b[33m${st.reason ?? ''}\x1b[0m`}\n    \x1b[2m${st.about}\x1b[0m`);
+      }
+      const { getIndex } = await import('./index/load.ts');
+      const issues = getIndex().issues;
+      if (issues.length) {
+        console.log(`\n\x1b[33m${issues.length} index file(s) could not be loaded:\x1b[0m`);
+        for (const i of issues.slice(0, 20)) console.log(`  ${i.file}: ${i.message}`);
       }
       console.log(`\nffmpeg:  ${ff.ffmpeg ?? '\x1b[31mmissing\x1b[0m'}\nffprobe: ${ff.ffprobe ?? '\x1b[31mmissing\x1b[0m'}\nyt-dlp:  ${yt}\nsemantic search: ${settings.semantic ? `on (${settings.embeddingModel})` : 'off'}`);
       return;

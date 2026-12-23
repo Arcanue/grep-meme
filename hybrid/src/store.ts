@@ -36,7 +36,17 @@ export function flush(): void {
   dirty = false;
   try {
     ensureDir(paths.cache);
-    writeJsonAtomic(paths.resultStore, [...mem.values()]);
+    // Another process (CLI vs MCP server, or a second session) may have remembered ids since we loaded:
+    // keep theirs too, with ours taking precedence and counting as most recent.
+    let disk: MemeResult[] = [];
+    try {
+      disk = JSON.parse(readFileSync(paths.resultStore, 'utf8')) as MemeResult[];
+    } catch {}
+    const merged = new Map<string, MemeResult>();
+    for (const r of disk) if (!mem.has(r.id)) merged.set(r.id, r);
+    for (const [id, r] of mem) merged.set(id, r);
+    const all = [...merged.values()].slice(-MAX);
+    writeJsonAtomic(paths.resultStore, all);
   } catch {}
 }
 

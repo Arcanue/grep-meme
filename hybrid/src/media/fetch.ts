@@ -3,10 +3,11 @@ import { basename, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { getMeme } from '../engine.ts';
 import { forgetResolved, resolveRecipe, type Resolution } from '../providers/youtube.ts';
+import { recall, remember } from '../store.ts';
 import type { Kind, MediaVariant, MemeResult } from '../types.ts';
 import { rejectionCount } from '../memory.ts';
 import { download, extOf, hash, localPath, log, slugify } from '../util.ts';
-import { findYtdlp, run, ytdlpBaseArgs } from './bin.ts';
+import { runYtdlp } from './bin.ts';
 import { ALL_FORMATS, AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS, prepareMeme, type OutFormat } from './prep.ts';
 import { probe, type ProbeInfo } from './probe.ts';
 
@@ -101,9 +102,10 @@ export function pickVariant(media: MediaVariant[], target: OutFormat | 'original
   return byQ(target) ?? byQ('mp4') ?? byQ('webm') ?? byQ('gif') ?? byQ('webp') ?? byQ('png') ?? byQ('jpg') ?? media[0];
 }
 
-async function ytdlpDownload(url: string, base: string, audioOnly: boolean, start?: number, end?: number, maxHeight = 1080): Promise<string> {
-  const bin = await findYtdlp();
-  const args = [...ytdlpBaseArgs(), '-o', `${base}.%(ext)s`, '--print', 'after_move:filepath', '--no-simulate'];
+const TITLE_MARK = 'GREP_MEME_TITLE:';
+
+async function ytdlpDownload(url: string, base: string, audioOnly: boolean, start?: number, end?: number, maxHeight = 1080): Promise<{ file: string; title?: string }> {
+  const args = ['-o', `${base}.%(ext)s`, '--print', `before_dl:${TITLE_MARK}%(title)s`, '--print', 'after_move:filepath', '--no-simulate'];
   if (audioOnly) args.push('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0');
   else
     args.push(
@@ -117,21 +119,52 @@ async function ytdlpDownload(url: string, base: string, audioOnly: boolean, star
     args.push('--download-sections', `*${start ?? 0}-${end ?? 'inf'}`, '--force-keyframes-at-cuts');
   }
   args.push(url);
-  const r = await run(bin, args, { timeoutMs: 10 * 60_000 });
-  const file = r.stdout.trim().split('\n').filter(Boolean).at(-1);
+  const r = await runYtdlp(args, 10 * 60_000);
+  const lines = r.stdout.trim().split('\n').filter(Boolean);
+  const file = lines.filter((l) => !l.startsWith(TITLE_MARK)).at(-1);
+  const title = lines.find((l) => l.startsWith(TITLE_MARK))?.slice(TITLE_MARK.length).trim();
   if (r.code !== 0 || !file || !existsSync(file)) {
     throw new Error(`yt-dlp failed for ${url}: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' | ')}`);
   }
-  return file;
+  return { file, ...(title && title !== 'NA' ? { title } : {}) };
 }
 
-function findCached(base: string): string | undefined {
+/**
+ * Turn a user-supplied file name into a plain name inside dest_dir: no directories, no "..".
+ * Returns [stem, ext] where ext includes the dot (or is empty). Exported for tests.
+ */
+export function safeFileName(name: string): [string, string] {
+  const flat = name.replace(/[\\/]+/g, '_').replace(/^\.+/, '').replace(/[\x00-\x1f]/g, '').trim();
+  const ext = extname(flat);
+  const stem = (ext ? flat.slice(0, -ext.length) : flat) || 'meme';
+  return [stem, ext];
+}
+
+/**
+ * A finished cache file for this key: "<slug>-<hash>.<ext>". Matching on the hash (not the slug) keeps a
+ * download found after its title changed (bare YouTube ids learn their real title on first fetch).
+ * Raw downloads, partial outputs (leading dot) and the -audio/-upgrade side files never match.
+ */
+function findCached(keyHash: string): string | undefined {
   const dir = paths.media;
-  const prefix = basename(base) + '.';
   if (!existsSync(dir)) return undefined;
-  const f = readdirSync(dir).find((n) => n.startsWith(prefix) && !n.endsWith('.part') && !n.includes('.raw.'));
+  const re = new RegExp(`^[^.].*-${keyHash}\\.[a-z0-9]+$`);
+  const f = readdirSync(dir).find((n) => re.test(n));
   return f ? join(dir, f) : undefined;
 }
+
+const rnd = () => Math.random().toString(36).slice(2, 8);
+
+interface Produced {
+  path: string;
+  title: string;
+  sourceUrl?: string;
+  resolved?: Resolution;
+  notes: string[];
+}
+
+/** Downloads in progress in this process, by cache key: a second identical fetch waits for the first. */
+const producing = new Map<string, Promise<Produced>>();
 
 /**
  * Fetch a meme to local disk: resolves index recipes / YouTube via yt-dlp, downloads direct media from
@@ -139,7 +172,9 @@ function findCached(base: string): string | undefined {
  */
 export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   if (!o.id && !o.url) throw new Error('Pass an id (from search_memes) or a url.');
-  const meme = o.id ? await getMeme(o.id) : fromUrl(o.url!);
+  const page = o.url && !o.id ? fromUrl(o.url) : undefined;
+  // A page fetched before already told us its real title.
+  const meme = page ? { ...page, title: recall(page.id)?.title ?? page.title } : await getMeme(o.id!);
   if (!meme) throw new Error(`Unknown meme id "${o.id}". Run search_memes first (ids are remembered after a search).`);
 
   const target = o.format ?? defaultFormat(meme.kind);
@@ -156,89 +191,114 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
   const rejected = meme.recipe ? rejectionCount(meme.id) : 0;
   const slot = (r?: Resolution) => {
     const w = windowOf(r);
-    const key = `${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r ? `|${r.url}` : ''}`;
-    return join(paths.media, `${slugify(meme.title, 40)}-${hash(key, 8)}`);
+    if (w.start !== undefined && w.end !== undefined && w.end <= w.start) throw new Error(`end (${w.end}s) must be after start (${w.start}s).`);
+    return hash(`${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r ? `|${r.url}` : ''}`, 8);
   };
-  let base = slot(resolved);
-  let finalPath = findCached(base);
+  const named = (name: string, key: string) => join(paths.media, `${slugify(name, 40)}-${key}`);
+
+  /** Download + convert into the cache. Outputs appear under their final name only when complete. */
+  const produce = async (): Promise<Produced> => {
+    const notes: string[] = [];
+    let use = resolved;
+    let title = meme.title;
+    let sourceUrl = meme.pageUrl;
+    const rawBase = `${named(title, slot(use))}.raw-${rnd()}`; // unique per attempt: concurrent processes never share it
+    const audioTarget = target !== 'original' && (AUDIO_FORMATS as readonly string[]).includes(target);
+    let raw: string | undefined;
+    let trimmedAlready = false;
+    try {
+      if (meme.recipe && use) {
+        const get = (r: Resolution) => ytdlpDownload(r.url, rawBase, audioTarget || meme.kind === 'sfx', windowOf(r).start, windowOf(r).end, o.maxHeight);
+        let got: { file: string; title?: string };
+        try {
+          got = await get(use);
+        } catch (e) {
+          // Link rot: drop the cached/pinned pick and fall back to a fresh search if the recipe has one.
+          if (!meme.recipe.search) throw e;
+          log(`download failed (${(e as Error).message}); re-searching`);
+          forgetResolved(meme.id);
+          const lost = use;
+          use = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent, { fresh: true, unavailable: lost.url });
+          got = await get(use);
+          notes.push(`the known source (${lost.url}) was unavailable; a search found "${use.title}" instead, so check that it is the right clip${lost.start !== undefined || lost.end !== undefined ? '. The known start and end do not apply to it' : ''}`);
+        }
+        raw = got.file;
+        // Bare ids / pasted URLs have no real title yet: use the video's own one.
+        if (got.title && (title === meme.id.replace(/^youtube:/, '') || title === o.url)) {
+          title = got.title;
+          remember([{ ...meme, title }]);
+        }
+        sourceUrl = use.url;
+        if (use.via === 'search') notes.push(`resolved via YouTube search → "${use.title}"`);
+        trimmedAlready = windowOf(use).start !== undefined || windowOf(use).end !== undefined;
+      } else {
+        const v = pickVariant(meme.media, target, meme.kind);
+        if (!v) throw new Error(`No downloadable media for ${meme.id}`);
+        const ext = v.format === 'jpeg' ? 'jpg' : v.format || extOf(v.url) || 'bin';
+        raw = `${rawBase}.${ext}`;
+        if (v.url.startsWith('file:')) copyFileSync(localPath(v.url), raw);
+        else await download(v.url, raw);
+        sourceUrl = meme.pageUrl ?? v.url;
+      }
+
+      const dest = named(title, slot(use));
+      const rawExt = extname(raw).slice(1).toLowerCase();
+      const wantExt = target === 'original' ? rawExt : target;
+      const { start, end } = windowOf(use);
+      const needsTrim = !trimmedAlready && (start !== undefined || end !== undefined);
+      // A "matching" mp4 can still be AV1/VP9/HEVC/Opus inside, which default players can't open: re-encode those.
+      const rawPlayable = wantExt !== 'mp4' || rawExt !== 'mp4' || isUniversalMp4(await probe(raw));
+      if (!rawPlayable) notes.push('source codec is not universally playable — re-encoded to H.264/AAC mp4');
+      if (wantExt === rawExt && !needsTrim && target !== 'webm' && rawPlayable) {
+        const path = `${dest}.${rawExt}`;
+        const tmp = join(paths.media, `.${basename(path)}.${rnd()}.part`);
+        copyFileSync(raw, tmp);
+        renameSync(tmp, path);
+        return { path, title, sourceUrl, resolved: use, notes };
+      }
+      const fmt = (ALL_FORMATS as readonly string[]).includes(wantExt) ? (wantExt as OutFormat) : 'mp4';
+      const prepped = await prepareMeme({ input: raw, output: `${dest}.${fmt}`, format: fmt, start: needsTrim ? start : undefined, end: needsTrim ? end : undefined });
+      notes.push(...prepped.notes);
+      return { path: prepped.path, title, sourceUrl, resolved: use, notes };
+    } finally {
+      // Raw downloads are scratch: never leave them in the cache, also when conversion fails.
+      for (const n of readdirSync(paths.media)) if (n.startsWith(`${basename(rawBase)}.`)) rmSync(join(paths.media, n), { force: true });
+    }
+  };
+
+  const key = slot(resolved);
+  let finalPath = findCached(key);
   const cached = !!finalPath;
   let sourceUrl = resolved?.url ?? meme.pageUrl;
-  let resolvedTitle = resolved?.title;
-
+  let title = meme.title;
   if (!finalPath) {
-    const audioTarget = target !== 'original' && (AUDIO_FORMATS as readonly string[]).includes(target);
-    let raw: string;
-    let trimmedAlready = false;
-
-    if (meme.recipe && resolved) {
-      const get = (r: Resolution) => ytdlpDownload(r.url, `${base}.raw`, audioTarget || meme.kind === 'sfx', windowOf(r).start, windowOf(r).end, o.maxHeight);
-      try {
-        raw = await get(resolved);
-      } catch (e) {
-        // Link rot: drop the cached/pinned pick and fall back to a fresh search if the recipe has one.
-        if (!meme.recipe.search) throw e;
-        log(`download failed (${(e as Error).message}); re-searching`);
-        forgetResolved(meme.id);
-        const lost = resolved;
-        resolved = await resolveRecipe(meme.id, { ...meme.recipe, url: undefined }, intent, { fresh: true, unavailable: lost.url });
-        base = slot(resolved);
-        raw = await get(resolved);
-        notes.push(`the known source (${lost.url}) was unavailable; a search found "${resolved.title}" instead, so check that it is the right clip${lost.start !== undefined || lost.end !== undefined ? '. The known start and end do not apply to it' : ''}`);
-      }
-      sourceUrl = resolved.url;
-      resolvedTitle = resolved.title;
-      if (resolved.via === 'search') notes.push(`resolved via YouTube search → "${resolved.title}"`);
-      trimmedAlready = windowOf(resolved).start !== undefined || windowOf(resolved).end !== undefined;
-    } else {
-      const v = pickVariant(meme.media, target, meme.kind);
-      if (!v) throw new Error(`No downloadable media for ${meme.id}`);
-      const ext = v.format === 'jpeg' ? 'jpg' : v.format || extOf(v.url) || 'bin';
-      raw = `${base}.raw.${ext}`;
-      if (v.url.startsWith('file:')) copyFileSync(localPath(v.url), raw);
-      else await download(v.url, raw);
-      sourceUrl = meme.pageUrl ?? v.url;
+    let job = producing.get(key);
+    if (!job) {
+      job = produce().finally(() => producing.delete(key));
+      producing.set(key, job);
     }
-
-    const rawExt = extname(raw).slice(1).toLowerCase();
-    const wantExt = target === 'original' ? rawExt : target;
-    const { start, end } = windowOf(resolved);
-    const needsTrim = !trimmedAlready && (start !== undefined || end !== undefined);
-    // A "matching" mp4 can still be AV1/VP9/HEVC/Opus inside, which default players can't open: re-encode those.
-    const rawPlayable = wantExt !== 'mp4' || rawExt !== 'mp4' || isUniversalMp4(await probe(raw));
-    if (!rawPlayable) notes.push('source codec is not universally playable — re-encoded to H.264/AAC mp4');
-    if (wantExt === rawExt && !needsTrim && target !== 'webm' && rawPlayable) {
-      finalPath = `${base}.${rawExt}`;
-      copyFileSync(raw, finalPath);
-    } else {
-      const fmt = (ALL_FORMATS as readonly string[]).includes(wantExt) ? (wantExt as OutFormat) : 'mp4';
-      const prepped = await prepareMeme({
-        input: raw,
-        output: `${base}.${fmt}`,
-        format: fmt,
-        start: needsTrim ? start : undefined,
-        end: needsTrim ? end : undefined,
-      });
-      finalPath = prepped.path;
-      notes.push(...prepped.notes);
-    }
-    rmSync(raw, { force: true });
+    const made = await job;
+    ({ path: finalPath, title, sourceUrl, resolved } = made);
+    notes.push(...made.notes);
   } else if (extname(finalPath) === '.mp4' && !isUniversalMp4(await probe(finalPath))) {
     // Cached by an older version before the playability fix (e.g. AV1): upgrade it in place once.
-    const tmp = `${base}-upgrade.mp4`; // not matched by findCached, so a crash here never poisons the cache
+    const tmp = `${finalPath.slice(0, -4)}-upgrade.mp4`; // not matched by findCached, so a crash here never poisons the cache
     await prepareMeme({ input: finalPath, output: tmp, format: 'mp4' });
     renameSync(tmp, finalPath);
     notes.push('cached copy was not universally playable — re-encoded to H.264/AAC mp4');
   }
+  const base = finalPath.slice(0, -extname(finalPath).length);
 
   const info: ProbeInfo = await probe(finalPath);
   let out = finalPath;
   const fmt = extname(finalPath).slice(1);
-  const stem = o.filename ? o.filename.replace(extname(o.filename), '') : slugify(meme.title, 40);
+  // A media extension in the given name is replaced by the real format's ("x.mp4" for a webm → "x.webm");
+  // anything else after a dot is part of the name ("chi.v2" → "chi.v2.mp4").
+  const [fileStem, fileExt] = o.filename ? safeFileName(o.filename) : [slugify(title, 40), ''];
+  const stem = fileExt && !DIRECT_EXT.has(fileExt.slice(1).toLowerCase()) ? fileStem + fileExt : fileStem;
   if (o.destDir) {
     const dir = ensureDir(resolve(o.destDir));
-    const ext = extname(finalPath);
-    const name = o.filename ? (extname(o.filename) ? o.filename : `${o.filename}${ext}`) : `${stem}${ext}`;
-    out = join(dir, name);
+    out = join(dir, `${stem}${extname(finalPath)}`);
     copyFileSync(finalPath, out);
   }
 
@@ -271,7 +331,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     path: out,
     cachePath: finalPath,
     id: meme.id,
-    title: meme.title,
+    title,
     kind: meme.kind,
     format: fmt,
     duration: info.duration,
@@ -281,7 +341,7 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
     hasAlpha: info.hasAlpha,
     sizeBytes: info.sizeBytes,
     sourceUrl,
-    resolvedTitle,
+    resolvedTitle: resolved?.title,
     ...(windowOf(resolved).start !== undefined || windowOf(resolved).end !== undefined ? { trim: windowOf(resolved) } : {}),
     attribution: meme.attribution,
     license: meme.license,

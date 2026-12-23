@@ -22,7 +22,12 @@ export function walkYaml(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     if (name.startsWith('.')) continue;
     const p = join(dir, name);
-    const st = statSync(p);
+    let st;
+    try {
+      st = statSync(p);
+    } catch {
+      continue; // dangling symlink or a file removed meanwhile: one bad entry must not break all searches
+    }
     if (st.isDirectory()) out.push(...walkYaml(p));
     else if (/\.ya?ml$/i.test(name)) out.push(p);
   }

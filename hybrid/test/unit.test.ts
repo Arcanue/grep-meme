@@ -126,3 +126,103 @@ test('klipy mapping handles gif, clip and meme shapes (from docs.klipy.com examp
   assert.equal(meme.kind, 'image');
   assert.equal(toResult({ slug: 'ad-1', type: 'ad', file: {} }, 'gifs'), undefined);
 });
+
+test('mergeResults: loose index hits rank after live results', async () => {
+  const { mergeResults } = await import('../src/engine.ts');
+  const mk = (id: string, confidence?: 'high' | 'low') => ({ id, kind: 'clip', title: id, source: id.split(':')[0], confidence }) as never;
+  const index = [mk('index:strong', 'high'), mk('index:loose1', 'low'), mk('index:loose2', 'low')];
+  const live = [[mk('youtube:a'), mk('youtube:b')], [mk('myinstants:c')]];
+  const ids = mergeResults(index, live, 10).map((r: { id: string }) => r.id);
+  assert.deepEqual(ids, ['index:strong', 'youtube:a', 'myinstants:c', 'youtube:b', 'index:loose1', 'index:loose2']);
+  // limit is respected, and loose hits are the ones dropped
+  assert.deepEqual(mergeResults(index, live, 3).map((r: { id: string }) => r.id), ['index:strong', 'youtube:a', 'myinstants:c']);
+  // with no live results, loose index hits still fill the list
+  assert.deepEqual(mergeResults(index, [], 5).map((r: { id: string }) => r.id), ['index:strong', 'index:loose1', 'index:loose2']);
+});
+
+test('overlap: short tokens do not prefix-match longer words ("chi" is not "child")', () => {
+  assert.equal(overlap('chi chi wow wow', 'Soldier protecting sleeping child'), 0);
+  assert.equal(overlap('chi chi wow wow', 'Chi Chi Wow Nice | Meme Template'), 1);
+  assert.ok(overlap('gadbad', 'gadbadi ho gayi') > 0, 'long-token prefix matches still count');
+});
+
+test('mergeResults with a query: off-topic live results drop below loose index hits', async () => {
+  const { mergeResults, liveMatches } = await import('../src/engine.ts');
+  const mk = (id: string, title: string, confidence?: 'high' | 'low') => ({ id, kind: 'clip', title, tags: [], source: id.split(':')[0], confidence }) as never;
+  const index = [mk('index:loose', 'Rajinikanth mind it', 'low')];
+  const live = [
+    [mk('imgflip:1', 'Soldier protecting sleeping child'), mk('imgflip:2', 'Chi wow template')],
+    [mk('myinstants:3', 'Groan Tube 1'), mk('myinstants:4', 'chi chi')],
+    [mk('klipy:5', 'Happy dance')], // tag-matched GIF APIs are never judged by title
+  ];
+  assert.equal(liveMatches(mk('klipy:x', 'unrelated'), 'chi wow'), true);
+  const ids = mergeResults(index, live, 10, 'chi chi wow wow').map((r: { id: string }) => r.id);
+  assert.deepEqual(ids, ['imgflip:2', 'myinstants:4', 'klipy:5', 'index:loose', 'imgflip:1', 'myinstants:3']);
+});
+
+test('safeFileName keeps fetch output inside dest_dir', async () => {
+  const { safeFileName } = await import('../src/media/fetch.ts');
+  // Separators become "_" and leading dots go, so join(destDir, name) can never leave destDir.
+  assert.deepEqual(safeFileName('../../etc/evil.mp4'), ['_.._etc_evil', '.mp4']);
+  assert.deepEqual(safeFileName('sub\\dir/x.mp4'), ['sub_dir_x', '.mp4']);
+  assert.deepEqual(safeFileName('chi.v2'), ['chi', '.v2']);
+  assert.deepEqual(safeFileName('wow'), ['wow', '']);
+  assert.deepEqual(safeFileName('..'), ['meme', '']);
+});
+
+test('alphaFromStream: pal8 / GIF need sampling, plain yuv420p is opaque', async () => {
+  const { alphaFromStream } = await import('../src/media/probe.ts');
+  assert.equal(alphaFromStream('h264', 'yuv420p'), 'no');
+  assert.equal(alphaFromStream('h264', 'gray'), 'no');
+  assert.equal(alphaFromStream('vp9', 'yuv420p', '1'), 'yes');
+  assert.equal(alphaFromStream('prores', 'yuva444p10le'), 'yes');
+  assert.equal(alphaFromStream('gif', 'bgra'), 'sample');
+  assert.equal(alphaFromStream('png', 'pal8'), 'sample');
+  assert.equal(alphaFromStream('png', 'rgb24'), 'no');
+});
+
+test('writeFileAtomic replaces the file and leaves no temp files', async () => {
+  const { writeFileAtomic } = await import('../src/util.ts');
+  const { readdirSync } = await import('node:fs');
+  const d = mkdtempSync(join(tmpdir(), 'gm-atomic-'));
+  const f = join(d, 'x.json');
+  writeFileAtomic(f, '{"a":1}');
+  writeFileAtomic(f, '{"a":2}');
+  assert.equal(readFileSync(f, 'utf8'), '{"a":2}');
+  assert.deepEqual(readdirSync(d), ['x.json']);
+});
+
+test('index search: kind filter applies before the weak-result cutoff ("cid daya" sfx)', async () => {
+  const { getLocalSearch } = await import('../src/search/local.ts');
+  const r = await getLocalSearch().search({ query: 'cid daya', kinds: ['sfx'], limit: 5, safe: true }, 'keyword');
+  assert.ok(r.some((x) => x.id === 'index:cid-background-music'), JSON.stringify(r.map((x) => x.id)));
+  assert.ok(r.every((x) => x.kind === 'sfx'));
+});
+
+test('normalizeEntry: non-Latin titles get a unique id instead of failing or colliding on "meme"', () => {
+  const mk = (title: string) => normalizeEntry({ title, kind: 'clip', description: 'a reaction clip for testing', tags: ['test'], source: { search: 'test query', green_screen: false } });
+  const a = mk('வடிவேலு ரியாக்ஷன்');
+  const b = mk('மற்றொரு மீம்');
+  assert.match(a.id, /^meme-[0-9a-f]{8}$/);
+  assert.notEqual(a.id, b.id);
+  assert.match(mk('कुछ तो गड़बड़ है').id, /^[a-z0-9-]+$/);
+});
+
+test('walkYaml skips a dangling symlink instead of breaking every search', async () => {
+  const { walkYaml } = await import('../src/index/load.ts');
+  const { symlinkSync } = await import('node:fs');
+  const d = mkdtempSync(join(tmpdir(), 'gm-walk-'));
+  writeFileSync(join(d, 'ok.yaml'), 'id: x\n');
+  symlinkSync(join(d, 'missing.yaml'), join(d, 'dangling.yaml'));
+  assert.deepEqual(walkYaml(d).map((p) => p.split('/').pop()), ['ok.yaml']);
+});
+
+test('CLI rejects non-numeric options and a bad GREP_MEME_TIMEOUT_MS falls back to the default', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const cli = join(here, '..', 'src', 'cli.ts');
+  const r = spawnSync(process.execPath, [cli, 'search', 'bruh', '--limit', 'abc', '--source', 'index'], { encoding: 'utf8', env: { ...process.env } });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Expected a number, got "abc"/);
+  const t = spawnSync(process.execPath, ['--input-type=module', '-e', `const { settings } = await import(${JSON.stringify(join(here, '..', 'src', 'config.ts'))}); console.log(settings.timeoutMs)`], { encoding: 'utf8', env: { ...process.env, GREP_MEME_TIMEOUT_MS: '8s' } });
+  assert.equal(t.stdout.trim(), '8000', t.stderr);
+});

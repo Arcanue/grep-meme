@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createWriteStream } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -37,7 +38,8 @@ export async function getJson<T = unknown>(url: string, init: RequestInit & { ti
 export async function download(url: string, dest: string, timeoutMs = 120_000): Promise<string> {
   const res = await http(url, { timeoutMs });
   if (!res.body) throw new Error(`Empty body for ${redact(url)}`);
-  const tmp = `${dest}.part`;
+  // Unique temp name: two fetches of the same meme at once must not write into the same .part.
+  const tmp = `${dest}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.part`;
   try {
     await pipeline(Readable.fromWeb(res.body as never), createWriteStream(tmp));
     await rename(tmp, dest);
@@ -93,7 +95,9 @@ export function overlap(needle: string, hay: string): number {
   if (!n.size) return 0;
   const h = new Set(tokens(hay));
   let hit = 0;
-  for (const t of n) if (h.has(t) || [...h].some((x) => x.length > 3 && (x.startsWith(t) || t.startsWith(x)))) hit++;
+  // Prefix matches ("gadbad" ~ "gadbadi") only between tokens of 4+ letters: a short token such as
+  // "chi" must not count as a hit for "child".
+  for (const t of n) if (h.has(t) || (t.length > 3 && [...h].some((x) => x.length > 3 && (x.startsWith(t) || t.startsWith(x))))) hit++;
   return hit / n.size;
 }
 
@@ -127,17 +131,31 @@ export async function withTimeout<T>(p: Promise<T>, ms: number, label: string): 
   }
 }
 
-/** Run async jobs with bounded concurrency, preserving order. */
+/**
+ * Run async jobs with bounded concurrency, preserving order. On the first failure no new jobs start, the
+ * running ones are awaited, and that first error is thrown: callers that clean up afterwards (rm of a
+ * staging dir) no longer race workers that are still writing into it.
+ */
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
+  let failed = false;
+  let firstError: unknown;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (!failed && next < items.length) {
       const i = next++;
-      out[i] = await fn(items[i]!, i);
+      try {
+        out[i] = await fn(items[i]!, i);
+      } catch (e) {
+        if (!failed) {
+          failed = true;
+          firstError = e;
+        }
+      }
     }
   });
   await Promise.all(workers);
+  if (failed) throw firstError;
   return out;
 }
 
@@ -145,4 +163,22 @@ export function log(...args: unknown[]): void {
   // stdout is the MCP transport; all diagnostics go to stderr.
   if (process.env.GREP_MEME_QUIET) return;
   console.error('[grep-meme]', ...args);
+}
+
+/**
+ * Write a file so readers never see it half-written: write a unique temp file beside it, then rename
+ * (atomic on the same filesystem). Two processes (the MCP server and the CLI, or two Claude sessions)
+ * share these caches, and a torn JSON file used to reset the cache silently.
+ */
+export function writeFileAtomic(file: string, data: string | Buffer): void {
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    writeFileSync(tmp, data);
+    renameSync(tmp, file);
+  } catch (e) {
+    try {
+      unlinkSync(tmp);
+    } catch {}
+    throw e;
+  }
 }

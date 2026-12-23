@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ensureDir, paths } from '../config.ts';
-import { findYtdlp, run, ytdlpBaseArgs } from '../media/bin.ts';
+import { runYtdlp } from '../media/bin.ts';
 import type { Kind, MemeResult, Provider, SearchQuery, SourceRecipe } from '../types.ts';
 import { log, overlap } from '../util.ts';
 import { confirmedPick, isRejected, videoKey, writeJsonAtomic } from '../memory.ts';
@@ -16,8 +16,7 @@ export interface YtCandidate {
 
 /** Flat YouTube search through yt-dlp (no download, ~1-2 s). */
 export async function ytSearch(query: string, n = 10, maxDuration?: number): Promise<YtCandidate[]> {
-  const bin = await findYtdlp();
-  const r = await run(bin, [...ytdlpBaseArgs(), '--flat-playlist', '-J', `ytsearch${n}:${query}`], { timeoutMs: 30_000 });
+  const r = await runYtdlp(['--flat-playlist', '-J', `ytsearch${n}:${query}`], 30_000);
   if (r.code !== 0) throw new Error(`yt-dlp search failed: ${r.stderr.slice(-300)}`);
   const data = JSON.parse(r.stdout) as { entries?: { id: string; title?: string; duration?: number; channel?: string; uploader?: string; url?: string }[] };
   return (data.entries ?? [])
