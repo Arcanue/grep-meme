@@ -31,6 +31,7 @@ Find and prepare single memes:
                                                    [--cutout] [--label "TEXT"] [--label-at top|bottom]
                                                    [--loudnorm] [--volume dB] [--mute] [--speed x] [--fade-in s]
                                                    [--fade-out s] [--height px] [--out path]
+                                                   [--delogo auto|x,y,w,h]
   find-moment <file>          Best short moments in a long template  [--cue word] [--lang en] [--max 3] [--max-length 6] [--json]
   sources | doctor            Show enabled sources, API keys and yt-dlp/ffmpeg status
   add                         Add an entry to the index (interactive flags or --from file.yaml)
@@ -42,6 +43,14 @@ Find and prepare single memes:
 Env: KLIPY_API_KEY, FREESOUND_API_KEY, GIPHY_API_KEY, TENOR_API_KEY, GREP_MEME_HOME, GREP_MEME_SOURCES,
      GREP_MEME_SEMANTIC=0, GREP_MEME_ASR=0, GREP_MEME_CUTOUT=0, GREP_MEME_REGION, GREP_MEME_INDEX_DIRS, GREP_MEME_YTDLP, GREP_MEME_FFMPEG
 Docs: https://github.com/cyvenus/grep-meme`;
+
+function parseDelogo(v?: string): 'auto' | { x: number; y: number; w: number; h: number } | undefined {
+  if (!v) return undefined;
+  if (v === 'auto') return 'auto';
+  const n = v.split(/[,x: ]+/).map(Number);
+  if (n.length !== 4 || n.some((x) => !Number.isFinite(x))) throw new Error(`--delogo must be "auto" or x,y,w,h (source pixels), got "${v}"`);
+  return { x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]! };
+}
 
 const list = (v?: string | boolean) => (typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined);
 const numOpt = (v?: string | boolean): number | undefined => {
@@ -70,7 +79,7 @@ async function main(): Promise<void> {
       'origin-name': { type: 'string' }, 'origin-year': { type: 'string' }, repo: { type: 'string' }, verify: { type: 'boolean' },
       from: { type: 'string' }, id: { type: 'string' }, 'max-duration': { type: 'string' }, by: { type: 'string' }, only: { type: 'string' },
       overwrite: { type: 'boolean' }, transcript: { type: 'string' }, scenes: { type: 'string' }, size: { type: 'string' }, duration: { type: 'string' }, style: { type: 'string' }, commercial: { type: 'boolean' },
-      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, cue: { type: 'string' }, max: { type: 'string' }, 'max-length': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
+      export: { type: 'string' }, render: { type: 'string' }, image: { type: 'string' }, delogo: { type: 'string' }, cue: { type: 'string' }, max: { type: 'string' }, 'max-length': { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
     },
   });
   const s = (k: string) => (typeof o[k] === 'string' ? (o[k] as string) : undefined);
@@ -191,6 +200,7 @@ async function main(): Promise<void> {
         cutout: !!o.cutout,
         label: s('label'),
         labelAt: s('label-at') as never,
+        delogo: parseDelogo(s('delogo')),
         aspect: s('aspect'),
         fit: s('fit') as never,
         width: numOpt(o.width),

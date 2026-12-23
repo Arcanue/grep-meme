@@ -7,6 +7,7 @@ import { requireFfmpeg, run, runBuffer } from './bin.ts';
 import { labelImage } from './label.ts';
 import { inputArgs, probe, type ProbeInfo } from './probe.ts';
 import { readStill } from './still.ts';
+import { clampBox, detectWatermark, type Box } from './watermark.ts';
 
 export const VIDEO_FORMATS = ['mp4', 'webm', 'mov', 'gif'] as const;
 export const AUDIO_FORMATS = ['mp3', 'wav', 'm4a', 'ogg'] as const;
@@ -40,6 +41,11 @@ export interface PrepOptions {
   despill?: boolean;
   /** Remove letterbox / black bars (cropdetect). */
   autoCrop?: boolean;
+  /**
+   * Remove a burned-in watermark with ffmpeg delogo: 'auto' finds a static overlay over moving footage;
+   * or give the box in source pixels.
+   */
+  delogo?: 'auto' | Box;
   aspect?: string;
   /** cover = fill and crop, contain = pad, blur = whole frame over a blurred copy of itself. */
   fit?: 'cover' | 'contain' | 'blur';
@@ -336,6 +342,21 @@ async function prepare(o: PrepOptions, extra?: { temp: string }): Promise<PrepRe
 
   if (src.hasVideo && !isAudioOut) {
     if (speed !== 1) vf.push(`setpts=PTS/${speed}`);
+    // Watermark removal works in source pixels, so it goes before any crop.
+    if (o.delogo && src.width && src.height) {
+      let box: Box | undefined;
+      if (o.delogo === 'auto') {
+        const wm = await detectWatermark(input, o.start, o.end);
+        if (wm.box) {
+          box = wm.box;
+          notes.push(`removed a watermark (${wm.where}, delogo ${box.x},${box.y} ${box.w}x${box.h})`);
+        } else notes.push(`delogo=auto: ${wm.reason ?? 'no watermark found'}`);
+      } else {
+        box = clampBox(o.delogo, src.width, src.height);
+        notes.push(`delogo ${box.x},${box.y} ${box.w}x${box.h}`);
+      }
+      if (box) vf.push(`delogo=x=${box.x}:y=${box.y}:w=${box.w}:h=${box.h}`);
+    }
     if (o.autoCrop) {
       const crop = await detectCrop(input, start);
       if (crop && src.width && src.height && looksLikeBars(crop, src.width, src.height)) {

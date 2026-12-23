@@ -169,6 +169,32 @@ echo "{\\"segments\\":[{\\"start\\":2.9,\\"end\\":3.5,\\"text\\":\\" Wow!\\",\\"
   }
 });
 
+test('watermark: finds a static text overlay on moving footage and delogo removes it', { skip }, async () => {
+  const { detectWatermark } = await import('../src/media/watermark.ts');
+  const src = join(dir, 'wm.mp4');
+  // Moving footage (testsrc2) with a static "URL" burned into the bottom-right.
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:d=3:r=25', '-vf', "drawtext=text='www.memetest.example':fontsize=28:fontcolor=white:x=w-tw-40:y=h-th-30", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const wm = await detectWatermark(src);
+  assert.equal(wm.where, 'bottom-right', JSON.stringify(wm));
+  const b = wm.box!;
+  // The text sits around x 940–1240, y 662–690.
+  assert.ok(b.x >= 850 && b.x <= 960 && b.x + b.w >= 1220 && b.x + b.w <= 1279, `x range ${JSON.stringify(b)}`);
+  assert.ok(b.y >= 630 && b.y <= 665 && b.y + b.h >= 685 && b.y + b.h <= 719 && b.h <= 70, `y range ${JSON.stringify(b)}`);
+  const out = await prepareMeme({ input: src, delogo: 'auto', outDir: dir });
+  assert.ok(out.notes.some((n) => n.startsWith('removed a watermark')), out.notes.join('; '));
+});
+
+test('watermark: a still image gives a reason instead of a guess', { skip }, async () => {
+  const { detectWatermark } = await import('../src/media/watermark.ts');
+  const src = join(dir, 'still.mp4');
+  const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=640x360:d=1:r=1', '-vf', 'loop=loop=75:size=1:start=0,fps=25', '-t', '3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+  assert.equal(r.code, 0, r.stderr);
+  const wm = await detectWatermark(src);
+  assert.equal(wm.box, undefined);
+  assert.ok(wm.reason, 'explains why');
+});
+
 test('VP8 and VP9 webm inputs both decode (regression: libvpx-vp9 forced on every .webm)', { skip }, async () => {
   for (const [name, codec] of [['vp8', ['-c:v', 'libvpx', '-b:v', '300k']], ['vp9', ['-c:v', 'libvpx-vp9', '-b:v', '300k']]] as const) {
     const src = join(dir, `${name}.webm`);
