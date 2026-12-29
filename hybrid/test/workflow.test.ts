@@ -17,6 +17,7 @@ process.env.GREP_MEME_PACKS_OFFLINE = '1';
 const { findFfmpeg, run, runBuffer } = await import('../src/media/bin.ts');
 const { probe } = await import('../src/media/probe.ts');
 const { prepareMeme } = await import('../src/media/prep.ts');
+const { fetchMeme } = await import('../src/media/fetch.ts');
 const { readVideo, describeVideo } = await import('../src/edit/read.ts');
 const { castBeats, describeCast } = await import('../src/edit/cast.ts');
 const { pickMemes } = await import('../src/edit/pick.ts');
@@ -204,6 +205,41 @@ test('a green-screen cutaway waits for its subject and plays over a freeze of th
   const file = join(d, a.file);
   assert.ok(is(await pixel(file, 0.7, '60:200:150:420'), 'red'), 'the subject');
   assert.ok(is(await pixel(file, 0.7, '60:200:10:20'), 'blue'), 'the frame of the video behind it');
+});
+
+/** A pack of flat pictures with a yellow figure in front. */
+const drawn = async (pack: string, colours: Record<string, string>, o = {}) => {
+  const home = join(root, 'home', 'packs', pack);
+  mkdirSync(join(home, 'media'), { recursive: true });
+  for (const [id, colour] of Object.entries(colours)) await ff('-f', 'lavfi', '-i', `color=c=${colour}:s=360x640:r=25:d=1`, '-vf', 'drawbox=x=120:y=240:w=120:h=400:color=yellow:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(home, 'media', `${id}.mp4`));
+  writeFileSync(join(home, 'pack.json'), JSON.stringify({ name: pack, license: 'CC0-1.0', rights: 'original', items: Object.keys(colours).map((id) => ({ id, title: id, kind: 'clip', files: [{ path: `media/${id}.mp4`, format: 'mp4', role: 'main' }], ...o })) }));
+};
+const like = (p: readonly number[], colour: readonly number[]) => assert.ok(p.every((v, i) => Math.abs(v - colour[i]!) <= 8), `${p} should be about ${colour}`);
+
+test('a cutaway from a pack keeps a background of its own', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'backgrounds');
+  await drawn('unsaid', { purple: '0x5A2BD0' });
+  await drawn('said', { sky: '0x2563EB' }, { green_screen: false });
+  await readVideo({ dir: d, video, transcript: srt });
+  await castBeats({ dir: d, beats: [{ id: 'p', role: 'cutaway', after_line: 1, moment: 'purple', hold: 1 }, { id: 's', role: 'cutaway', after_line: 2, moment: 'blue', hold: 1 }] });
+  const { plan, outcomes } = await pickMemes({ dir: d, picks: [{ beat: 'p', choice: 'pack:unsaid/purple' }, { beat: 's', choice: 'pack:said/sky' }] });
+  assert.ok(outcomes.every((o) => o.ok && !/green screen/.test(o.detail)), JSON.stringify(outcomes));
+  const [p, s] = plan.beats.map((b) => join(d, b.asset!.file));
+  like(await pixel(p!, 0.5, '60:60:10:10'), [0x5a, 0x2b, 0xd0]);
+  like(await pixel(s!, 0.5, '60:60:10:10'), [0x25, 0x63, 0xeb]);
+});
+
+test('a pack file that was redrawn under the same id is not taken from the cache', { skip, timeout: 60_000 }, async () => {
+  const d = join(root, 'redrawn');
+  const pick = async () => join(d, (await pickMemes({ dir: d, picks: [{ beat: 'x', choice: 'pack:art/figure' }] })).plan.beats[0]!.asset!.file);
+  await drawn('art', { figure: 'red' });
+  await readVideo({ dir: d, video, transcript: srt });
+  await castBeats({ dir: d, beats: [{ id: 'x', role: 'cutaway', after_line: 1, moment: 'a figure', hold: 1 }] });
+  like(await pixel(await pick(), 0.5, '60:60:10:10'), [255, 0, 0]);
+  await drawn('art', { figure: 'white' });
+  like(await pixel(await pick(), 0.5, '60:60:10:10'), [255, 255, 255]);
+  const fetched = async () => (await fetchMeme({ id: 'pack:art/figure', audio: false })).cached;
+  assert.deepEqual([await fetched(), await fetched()], [false, true], 'an unchanged file still is');
 });
 
 test('a film that is still being made: script, then voice-over, then placed', { skip, timeout: 60_000 }, async () => {

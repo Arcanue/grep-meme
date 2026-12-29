@@ -296,6 +296,9 @@ test('sees empty stretches and real green screens, not grass or sky', () => {
   assert.equal(clip(frame([20, 255, 30], skin)).screen, '#14ff1e');
   assert.equal(clip(frame([90, 140, 60], skin)).screen, undefined, 'grass');
   assert.equal(clip(frame([100, 150, 230], skin)).screen, undefined, 'sky');
+  assert.equal(clip(frame([0, 71, 187], skin)).screen, '#0047bb');
+  assert.equal(clip(frame([60, 70, 200], skin)).screen, '#3c46c8', 'a blue screen in warm light');
+  for (const purple of [[90, 43, 208], [81, 45, 168], [49, 27, 146]] as Rgb[]) assert.equal(clip(frame(purple, skin)).screen, undefined, `purple ${purple}`);
   assert.deepEqual(clip(frame([0, 0, 0], [255, 255, 255])), { empty: [] }, 'a title card is a picture');
   const env = new Array(150).fill(-20) as number[];
   assert.equal(hideEmpty(env, [[0, 2]]).findIndex((v) => v > -50), 100);
