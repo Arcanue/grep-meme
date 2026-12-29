@@ -171,7 +171,10 @@ async function prepareIn(temp: string, dir: string, beat: Beat, pick: PickInput,
   const trimEnd = [pick.end, trimmed.end].find((t) => t !== undefined && Math.abs(t - endAt) < 0.15) ?? endAt;
 
   // A green screen is never meant to be seen: overlays lose it, cutaways get a freeze of the video behind them.
-  const key = sound || still || src.hasAlpha ? undefined : (look?.screen ?? (meme?.greenScreen ? 'auto' : undefined));
+  // A pack says which of its clips are green screens, so a flat blue background in any other cutaway is its own.
+  // Overlays are still looked at: building a pack checks clips and GIFs only, never stickers.
+  const ownBackground = beat.role === 'cutaway' && meme?.source === 'packs' && meme.greenScreen === false;
+  const key = sound || still || src.hasAlpha || ownBackground ? undefined : (look?.screen ?? (meme?.greenScreen ? 'auto' : undefined));
   const standIn = beat.role === 'cutaway' && key !== undefined;
   const ext = sound ? 'wav' : beat.role === 'overlay' ? 'webm' : 'mp4';
   const output = join(resolve(dir), `${beat.id}-${slugify(title, 40)}.${ext}`);

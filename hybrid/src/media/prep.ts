@@ -91,6 +91,9 @@ export interface PrepResult {
 
 const hex = (r: number, g: number, b: number) => '0x' + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, '0')).join('').toUpperCase();
 
+/** Red clearly above green: purple. A blue screen has at least as much green as red, also when it is unevenly lit. */
+export const isPurple = (r: number, g: number, b: number) => r > g + b * 0.1;
+
 /** Sample the border of a frame and return the key colour if it looks like a green/blue screen. */
 export async function detectKeyColor(input: string, at = 0.5): Promise<{ color: string; kind: 'green' | 'blue' } | undefined> {
   const { ffmpeg } = requireFfmpeg();
@@ -118,7 +121,7 @@ export async function detectKeyColor(input: string, at = 0.5): Promise<{ color: 
   if (!n) return undefined;
   r /= n; g /= n; b /= n;
   if (g > 90 && g > r * 1.35 && g > b * 1.35) return { color: hex(r, g, b), kind: 'green' };
-  if (b > 90 && b > r * 1.35 && b > g * 1.15) return { color: hex(r, g, b), kind: 'blue' };
+  if (b > 90 && b > r * 1.35 && b > g * 1.15 && !isPurple(r, g, b)) return { color: hex(r, g, b), kind: 'blue' };
   return undefined;
 }
 

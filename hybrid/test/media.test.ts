@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 process.env.GREP_MEME_HOME = mkdtempSync(join(tmpdir(), 'grep-meme-media-'));
 process.env.GREP_MEME_QUIET = '1';
@@ -11,6 +11,7 @@ const { findFfmpeg, run, sweep } = await import('../src/media/bin.ts');
 const { prepareMeme, detectKeyColor } = await import('../src/media/prep.ts');
 const { probe } = await import('../src/media/probe.ts');
 const { previewLocal } = await import('../src/media/preview.ts');
+const { hash } = await import('../src/util.ts');
 
 const { ffmpeg } = findFfmpeg();
 const skip = !ffmpeg && 'ffmpeg not installed';
@@ -40,6 +41,18 @@ test('detects green screen and keys it to VP9 alpha webm', { skip }, async () =>
   assert.ok(r.info.hasAlpha, 'output should carry alpha');
   assert.ok(r.info.hasAudio, 'audio kept');
   assert.ok(Math.abs((r.info.duration ?? 0) - 2) < 0.3);
+});
+
+test('finds uneven, noisy and compressed screens, but takes no purple background for one', { skip }, async () => {
+  const kindOf = async (dark: string, light: string) => {
+    const src = join(dir, `uneven-${dark}.mp4`);
+    const r = await run(ffmpeg!, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `gradients=s=320x180:r=25:d=1:c0=0x${dark}:c1=0x${light}:x0=0:y0=0:x1=320:y1=180:speed=0.00001`, '-vf', 'noise=alls=14:allf=t,drawbox=x=120:y=60:w=80:h=120:color=yellow:t=fill', '-c:v', 'libx264', '-crf', '38', '-pix_fmt', 'yuv420p', src]);
+    assert.equal(r.code, 0, r.stderr);
+    return (await detectKeyColor(src))?.kind;
+  };
+  assert.equal(await kindOf('007A2C', '30D868'), 'green');
+  assert.equal(await kindOf('003590', '3A78E0'), 'blue');
+  assert.equal(await kindOf('4A20B0', '6A38E8'), undefined);
 });
 
 test('ProRes 4444 output for NLEs', { skip }, async () => {
@@ -161,6 +174,7 @@ test('fetch: concurrent identical fetches share one download; a failed one cache
     const [a, b] = await Promise.all([fetchMeme({ url, format: 'mp4' }), fetchMeme({ url, format: 'mp4' })]);
     assert.equal(a.cachePath, b.cachePath);
     assert.equal(hits, 1, 'downloaded once');
+    assert.equal(basename(a.cachePath), `served-${hash(`url:${hash(url)}|mp4|||`, 8)}.mp4`, 'downloads made by earlier versions are still found');
     assert.ok((a.duration ?? 0) > 2.5);
     await assert.rejects(fetchMeme({ url, format: 'mp4', start: 50 }), /past the end/);
     const media = join(process.env.GREP_MEME_HOME!, 'cache', 'media');

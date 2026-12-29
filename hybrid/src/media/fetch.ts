@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { ensureDir, paths } from '../config.ts';
 import { getMeme } from '../engine.ts';
@@ -206,11 +206,14 @@ export async function fetchMeme(o: FetchOptions): Promise<FetchedMeme> {
 
   // A meme whose video was rejected gets a new cache slot, or the wrong download would come straight back.
   const rejected = meme.recipe ? rejectionCount(meme.id) : 0;
+  // A file on this machine, such as one in a pack, can be redrawn under the same id. Remote keys stay as they were.
+  const from = meme.recipe ? undefined : pickVariant(meme.media, target, meme.kind)?.url;
+  const file = from?.startsWith('file:') ? statSync(localPath(from), { throwIfNoEntry: false }) : undefined;
   // The key names the video when a meme can come from several. A youtube: or url: id already is one video.
   const slot = (r?: Resolution, byVideo = meme.source === 'index') => {
     const w = windowOf(r);
     if (w.start !== undefined && w.end !== undefined && w.end <= w.start) throw new Error(`end (${w.end}s) must be after start (${w.start}s).`);
-    return hash(`${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r && byVideo ? `|${r.url}` : ''}`, 8);
+    return hash(`${meme.id}|${target}|${w.start ?? ''}|${w.end ?? ''}|${o.maxHeight ?? ''}${rejected ? `|r${rejected}` : ''}${r && byVideo ? `|${r.url}` : ''}${file ? `|${file.size}|${file.mtimeMs}` : ''}`, 8);
   };
   const named = (name: string, key: string) => join(paths.media, `${slugify(name, 40)}-${key}`);
 

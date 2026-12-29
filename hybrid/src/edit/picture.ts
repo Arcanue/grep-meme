@@ -1,4 +1,5 @@
 import { requireFfmpeg, run, runBuffer } from '../media/bin.ts';
+import { isPurple } from '../media/prep.ts';
 import { inputArgs, probe } from '../media/probe.ts';
 import { HOP } from './audio.ts';
 import type { Canvas } from './types.ts';
@@ -15,8 +16,8 @@ export interface Look {
 
 type Rgb = [number, number, number];
 
-/** Saturated studio green or blue. Grass and sky have far more red and green in them. */
-const isKey = ([r, g, b]: Rgb) => (g > 120 && r < g * 0.6 && b < g * 0.65) || (b > 120 && r < b * 0.5 && g < b * 0.55);
+/** Saturated studio green or blue. Grass and sky have far more red and green in them, purple more red. */
+const isKey = ([r, g, b]: Rgb) => (g > 120 && r < g * 0.6 && b < g * 0.65) || (b > 120 && r < b * 0.5 && g < b * 0.55 && !isPurple(r, g, b));
 
 /** Judge raw RGB frames of size n x n, `fps` per second. */
 export function lookAt(raw: Uint8Array, n = N, fps = FPS): Look {
