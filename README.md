@@ -7,6 +7,8 @@
 
 **Open-source meme tooling for AI video editing.** Give Claude Code, Codex, Cursor or any MCP client a video, or let it make one, and it finds the moments that deserve a reaction, casts memes for them, and places them to the frame. Reaction clips with audio, GIFs, transparent stickers, meme sounds and templates, from any country and in any language. It runs locally with no account, no watermarks and no caps.
 
+https://github.com/user-attachments/assets/962edce8-ca4f-4a12-9678-625089b89e39
+
 This repo is a Claude Code plugin marketplace with two plugins:
 
 | Plugin | Folder | Approach |
@@ -65,3 +67,5 @@ Adding a meme takes one YAML file. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 Code: MIT. Index metadata: CC0. No media is stored in this repository; see [Content & legal](hybrid/README.md#content--legal).
+
+The film at the top uses clips from films published before 1931, which are in the public domain in the United States, and CC0 music by Loyalty Freak Music.
