@@ -65,3 +65,5 @@ Adding a meme takes one YAML file. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 Code: MIT. Index metadata: CC0. No media is stored in this repository; see [Content & legal](hybrid/README.md#content--legal).
+
+The film at the top uses clips from films published before 1931, which are in the public domain in the United States, and CC0 music by Loyalty Freak Music.
